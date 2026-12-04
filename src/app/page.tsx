@@ -5,7 +5,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { LanguageSwitcher } from "@/i18n/language-switcher";
 import { getFarmessSession } from "@/lib/auth/session";
 
-// Worked example only — rendered with an "Illustrative" label, never as market data.
+// Worked example only: rendered with an "Illustrative" label, never as market data.
 const EXAMPLE = {
   crop: "Tomato",
   quantityQuintal: 10,
@@ -33,7 +33,7 @@ const STEPS = [
   },
   {
     title: "Sell on your terms",
-    copy: "Review buyer offers and request transport or storage — you make the final call.",
+    copy: "Review buyer offers and request transport or storage. You make the final call.",
   },
 ];
 
@@ -74,7 +74,7 @@ function formatRupees(value: number) {
   const formatted = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(
     Math.abs(value),
   );
-  return (value < 0 ? "− ₹" : "₹") + formatted;
+  return (value < 0 ? "-₹" : "₹") + formatted;
 }
 
 export default async function HomePage() {
@@ -95,6 +95,7 @@ export default async function HomePage() {
             <BrandLogo size={36} tone="light" />
           </Link>
           <nav className="landing-nav" aria-label="Site">
+            <Link href="/markets">Mandi prices</Link>
             <a href="#how-it-works">How it works</a>
             <a href="#principles">Principles</a>
             <a href="#who">Who it is for</a>
@@ -108,23 +109,26 @@ export default async function HomePage() {
         <section className="landing-hero-inner" aria-labelledby="landing-title">
           <div>
             <p className="landing-kicker" lang="hi">
-              खेत से मंडी तक — सही दाम, सही समय
+              खेत से मंडी तक = सही दाम, सही समय
             </p>
             <h1 className="landing-title" id="landing-title">
               Sell your harvest with the full picture.
             </h1>
             <p className="landing-lede">
               Farmess helps small farmers compare reported mandi prices, see every selling cost and
-              choose where and when to sell — before the produce spoils.
+              choose where and when to sell, before the produce spoils.
             </p>
             <div className="landing-actions">
               <Link href="/login" className="button button-accent">
                 Get started <Icon name="arrow" size={16} />
               </Link>
-              <a href="#how-it-works" className="button button-secondary">
-                See how it works
-              </a>
+              <Link href="/markets" className="button button-secondary">
+                Compare mandi prices
+              </Link>
             </div>
+            <p className="landing-open-note">
+              Comparing prices needs no account. Sign in to sell, buy or book transport and storage.
+            </p>
           </div>
 
           <aside className="netback-card" aria-label="Illustrative net return example">
@@ -156,7 +160,7 @@ export default async function HomePage() {
 
       <section className="landing-section" id="how-it-works" aria-labelledby="how-title">
         <h2 id="how-title">From harvest to a confident sale in four steps.</h2>
-        <p>One clear path for the farmer — no jargon, no hidden assumptions.</p>
+        <p>One clear path for the farmer: no jargon, no hidden assumptions.</p>
         <ol className="landing-steps">
           {STEPS.map((step, index) => (
             <li key={step.title}>

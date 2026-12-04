@@ -36,6 +36,24 @@ The second command sends only the strings that have no translation yet, so it is
 small change and safe to stop and run again. `node scripts/translate-i18n.mjs hi pa` limits it
 to some languages; `--check` only reports coverage.
 
+A translation is kept only if it passes these checks; one that fails is asked for again on the
+next run, and until then the page shows the English:
+
+- it is written in the language's own script, with no letters from any other (a batch of
+  Gujarati once came back in Georgian, and Dogri in Roman letters);
+- it is not the English handed back unchanged, and has no misspelt English word in it;
+- it keeps the same `{0}`, `{1}` gaps as the English;
+- it has no long dashes, and no English word repeated in brackets after its translation.
+
+Three more things decide what is translated:
+
+- Messages added to a list in code (`errors.push("Quantity must be a positive number.")`) and
+  sentences stored under keys such as `reason` are collected like any other text.
+- Names that stay as they are in every language (browser and device names, a few method names)
+  are listed under `keep` in `src/i18n/extra-strings.json` and left out of the catalog.
+- Facts joined by a dot are translated one by one: "₹500 · per trip" has no entry of its own,
+  "per trip" has.
+
 It needs `GEMINI_API_KEY` in `.env.local` (a free key from Google AI Studio). The key is used
 only by this script on a developer's machine. The running app does not use it and it must not
 be added to Vercel. To add a language, add one line to `src/i18n/languages.ts` and run the

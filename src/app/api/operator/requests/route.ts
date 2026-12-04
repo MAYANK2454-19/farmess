@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { contactsById } from "@/lib/contacts";
 import { exchangedStars, ratingOrNone, ratingsByUser } from "@/lib/ratings";
 import { parseProviderRequestCancellation } from "@/features/operators/request-cancellation";
+import { canAcceptOnTrip, toKg, weightLabel } from "@/features/logistics/shared-trip";
 
 const REQUEST_SELECT =
   "id,listing_id,requester_id,origin_area,destination_area,requested_date,requested_quantity,unit,status,message,created_at";
@@ -44,7 +45,8 @@ async function handleGET() {
   const { data: listings, error: listingError } = listingIds.length
     ? await supabase
         .from("service_listings")
-        .select("id,title,service_type")
+        // Price and capacity let the page show each shared trip: how full, and who pays what.
+        .select("id,title,service_type,price_paise,rate_basis,capacity_quantity,capacity_unit")
         .eq("operator_id", session.userId)
         .in("id", listingIds)
     : { data: [], error: null };
@@ -181,6 +183,50 @@ async function handlePATCH(request: NextRequest) {
   }
 
   const supabase = await createClient();
+
+  // A shared trip is not accepted past the vehicle's stated capacity for that date.
+  if (body.decision === "accepted") {
+    const { data: pending } = await supabase
+      .from("service_requests")
+      .select("id,listing_id,requested_date,requested_quantity,unit")
+      .eq("id", body.id)
+      .eq("provider_user_id", session.userId)
+      .eq("status", "pending")
+      .maybeSingle();
+    if (pending?.requested_date) {
+      const [{ data: listing }, { data: accepted }] = await Promise.all([
+        supabase
+          .from("service_listings")
+          .select("service_type,capacity_quantity,capacity_unit")
+          .eq("id", pending.listing_id)
+          .eq("operator_id", session.userId)
+          .maybeSingle(),
+        supabase
+          .from("service_requests")
+          .select("requested_quantity,unit")
+          .eq("listing_id", pending.listing_id)
+          .eq("provider_user_id", session.userId)
+          .eq("requested_date", pending.requested_date)
+          .eq("status", "accepted"),
+      ]);
+      if (listing?.service_type === "transport") {
+        const acceptedKg = (accepted ?? []).reduce(
+          (sum, row) => sum + (toKg(row.requested_quantity, row.unit) ?? 0),
+          0,
+        );
+        const room = canAcceptOnTrip(listing, acceptedKg, pending);
+        if (!room.ok) {
+          return NextResponse.json(
+            {
+              error: `Accepting this would put ${weightLabel(room.acceptedKg + room.requestKg)} on a vehicle listed for ${weightLabel(room.capacityKg)} on that date. Decline it, or raise the capacity on your listing first.`,
+            },
+            { status: 409 },
+          );
+        }
+      }
+    }
+  }
+
   const { data, error } = await supabase
     .from("service_requests")
     .update({ status: body.decision })

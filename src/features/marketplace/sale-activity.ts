@@ -106,7 +106,7 @@ function describeEvent(event: SaleActivityEvent): SaleTimelineEntry {
   }
 
   if (event.eventStatus === "disputed") {
-    label = `Disputed — ${label}`;
+    label = `Disputed: ${label}`;
   }
 
   return { event, label, paymentVerification };

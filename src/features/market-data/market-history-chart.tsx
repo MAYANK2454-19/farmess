@@ -146,15 +146,21 @@ export function MarketHistoryChart({ records }: Props) {
                 .filter(Boolean)
                 .join(" · ")}
             </span>
-            <span>{selected.priceUnit}</span>
-            <span>{selected.observationCount} observations</span>
+            <span>
+              {selected.priceUnit === "INR/quintal" ? "₹ per quintal" : selected.priceUnit}
+            </span>
+            <span>
+              {selected.observationCount === 1
+                ? "1 observation"
+                : `${selected.observationCount} observations`}
+            </span>
           </div>
 
           {!hasTrend ? (
             <div className={styles.emptyState} role="status">
               <strong>
                 {selected.status === "single_observation"
-                  ? "One observation — not enough to show a trend"
+                  ? "One observation, not enough to show a trend"
                   : "Not enough reported modal prices to draw a trend"}
               </strong>
               <p>
@@ -220,7 +226,7 @@ export function MarketHistoryChart({ records }: Props) {
               {selected.gaps
                 .map(
                   (gap) =>
-                    `${formatDate(gap.fromDate)} – ${formatDate(gap.toDate)}: ${gap.missingDays} days`,
+                    `${formatDate(gap.fromDate)} - ${formatDate(gap.toDate)}: ${gap.missingDays} days`,
                 )
                 .join("; ")}
             </div>

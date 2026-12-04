@@ -101,7 +101,7 @@ export default async function AdminOverviewPage() {
         {metrics.map((metric) => (
           <article className="admin-metric-card" key={metric.label}>
             <span>{metric.label}</span>
-            <strong>{metric.error ? "—" : (metric.value ?? 0).toLocaleString("en-IN")}</strong>
+            <strong>{metric.error ? "-" : (metric.value ?? 0).toLocaleString("en-IN")}</strong>
             {metric.error ? <small>Could not read this count</small> : null}
           </article>
         ))}
@@ -136,7 +136,7 @@ export default async function AdminOverviewPage() {
                 {service.configured
                   ? "Connected"
                   : service.optional
-                    ? "Optional — not set"
+                    ? "Optional, not set"
                     : "Missing"}
               </span>
             </div>

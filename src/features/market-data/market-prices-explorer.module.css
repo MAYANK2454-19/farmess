@@ -8,6 +8,25 @@
   gap: 10px;
 }
 
+/* Shown to visitors on the public price page: what an account is for. */
+.memberNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 24px;
+  padding: 18px 22px;
+  background: var(--haldi-soft);
+  border-color: transparent;
+}
+
+.memberNote p {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  color: var(--text-secondary);
+}
+
 .filterPanel {
   margin-bottom: 30px;
 }
@@ -446,7 +465,7 @@
   }
 
   .sourceLink::after {
-    content: " — " attr(href);
+    content: " (" attr(href) ")";
     font-weight: 400;
   }
 

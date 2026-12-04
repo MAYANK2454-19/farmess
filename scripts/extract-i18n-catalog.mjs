@@ -48,8 +48,8 @@ const ENTITIES = {
   lsquo: "‘",
   rsquo: "’",
   hellip: "…",
-  mdash: "—",
-  ndash: "–",
+  mdash: "\u2014",
+  ndash: "\u2013",
   rarr: "→",
   larr: "←",
   middot: "·",
@@ -81,6 +81,13 @@ function looksLikeCopy(text) {
     return false;
   }
   if (/^(https?:|\/|\.\/|@\/|#)/.test(text)) return false;
+  // The page-title pattern ("%s · Farmess") is filled in by Next.js, not shown as written.
+  if (/%s/.test(text)) return false;
+  // Pieces of a web address ("&format=json&limit=1") and the name sent with requests
+  // ("Farmess/1.0 (+https://...)") are never shown.
+  if (/^[?&][\w.-]+=\S*$/.test(text) || /^[A-Za-z]+\/\d+(\.\d+)* \(\+https?:/.test(text)) {
+    return false;
+  }
   if (/^[a-z]+(-[a-z0-9]+)+( [a-z]+(-[a-z0-9]+)*)*$/.test(text)) return false; // class lists
   if (/^[a-z_]+(,[a-z_]+)+$/.test(text)) return false; // column lists
   // Code, not copy: braces, arrows, markup, or a semicolon that is not followed by a space
@@ -109,7 +116,8 @@ function addTemplateText(raw) {
     looksLikeCopy(staticPart) &&
     // Too little fixed text ("the {0}") would match text people typed themselves.
     staticPart.replace(/[^A-Za-z]/g, "").length >= 4 &&
-    /[A-Za-z]{3}/.test(staticPart) &&
+    // A word in lower case; "POINT({0} {1})" is a database value, not copy.
+    /[a-z]{3}/.test(staticPart) &&
     /\s/.test(text)
   ) {
     templates.add(text);
@@ -184,6 +192,22 @@ function inHiddenAttribute(node) {
   return false;
 }
 
+/** The text of a string literal, or of a template with its gaps left out. */
+function literalText(node) {
+  if (ts.isTemplateExpression(node)) {
+    return node.head.text + node.templateSpans.map((span) => span.literal.text).join(" ");
+  }
+  return node.text ?? "";
+}
+
+/**
+ * A sentence or a label ("Only pending offers can change state.", "Mandi prices (data.gov.in)"),
+ * as opposed to an identifier, a column name or a path.
+ */
+function isProse(text) {
+  return /^[A-Z(“‘]/.test(text) && /\S\s+\S/.test(text) && /[a-z]{3}/.test(text);
+}
+
 function isCopyPosition(node) {
   const parent = node.parent;
   if (!parent) return false;
@@ -192,23 +216,31 @@ function isCopyPosition(node) {
   if (ts.isJsxAttribute(parent)) return !HIDDEN_ATTRIBUTE.test(parent.name.getText());
   if (ts.isCallExpression(parent)) {
     const callee = parent.expression.getText();
-    // Arguments to data/DOM APIs are identifiers, not copy.
+    // Arguments to data/DOM APIs are identifiers, not copy. A sentence is copy all the same:
+    // messages are often collected with errors.push("Quantity must be a positive number.").
     if (
       /(^|\.)(from|select|eq|in|order|rpc|get|set|has|includes|startsWith|endsWith|test|match|replace|split|join|getItem|setItem|addEventListener|removeEventListener|querySelector|querySelectorAll|createElement|getAttribute|setAttribute|ilike|not|gte|lte|contains|upsert|insert|update|delete|range|limit|append|searchParams\.\w+|format|toLocaleString|localeCompare|push|redirect|replaceAll|slice|indexOf|withApiLogging|require|fetch|Number|String|Boolean|parseInt|encodeURIComponent|logEvent|assign|createHmac|digest)$/.test(
         callee,
       )
     ) {
-      return false;
+      return /(^|\.)push$/.test(callee) && isProse(literalText(node));
     }
   }
   if (ts.isPropertyAssignment(parent) && parent.initializer === node) {
     const key = parent.name.getText().replace(/['"]/g, "");
+    // Request headers ("Cache-Control", "User-Agent") never reach the page.
+    if (/^[A-Z][A-Za-z]*(-[A-Z][A-Za-z]*)+$/.test(key)) return false;
     if (
-      /^(href|icon|id|key|kind|type|role|status|method|className|class|style|name|value|unit|event_key|related_type|source|file|path|url|src|editor|mode|variant|tsType|rate_basis|service_type|cache|credentials|headers|locale|timeZone|day|month|year|hour|minute|currency|dateStyle|timeStyle|as|rel|target|htmlFor|autoComplete|inputMode|content|hindi|scope|sameSite|trigger|reason|action|code|referrer|runtime|dynamic|matcher|p_[a-z_]+)$/i.test(
+      /^(href|icon|id|key|type|role|method|className|class|style|unit|event_key|related_type|file|path|url|src|editor|mode|variant|tsType|rate_basis|service_type|cache|credentials|headers|locale|timeZone|day|month|year|hour|minute|currency|dateStyle|timeStyle|as|rel|target|htmlFor|autoComplete|inputMode|content|hindi|scope|sameSite|trigger|code|referrer|runtime|dynamic|matcher|p_[a-z_]+)$/i.test(
         key,
       )
     ) {
       return false;
+    }
+    // These usually hold an identifier ("status: 'pending'") but sometimes a sentence
+    // ("reason: 'Only pending offers can change state.'").
+    if (/^(kind|status|name|value|source|reason|action)$/i.test(key)) {
+      return isProse(literalText(node));
     }
   }
   if (ts.isBinaryExpression(parent)) {
@@ -284,6 +316,8 @@ walk(ROOT);
 const extras = JSON.parse(fs.readFileSync(EXTRAS, "utf8"));
 for (const text of extras.strings ?? []) strings.add(squash(text));
 for (const text of extras.templates ?? []) templates.add(squash(text));
+// Names that are shown as they are (browser and device names, method names).
+const keep = new Set((extras.keep ?? []).map(squash));
 
 // Commodity names (shown in search results, lots and forecasts).
 const commodities = fs.readFileSync("src/lib/market-data/commodities.ts", "utf8");
@@ -304,13 +338,25 @@ for (const match of districtsBlock.matchAll(/^ {2}(?:"([^"]+)"|([A-Za-z]+)): \[/
   strings.add(match[1] ?? match[2]);
 }
 
+for (const text of keep) strings.delete(text);
+
 const catalog = {
   version: 1,
   strings: [...strings].sort((a, b) => a.localeCompare(b)),
   templates: [...templates].sort((a, b) => a.localeCompare(b)),
 };
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify(catalog, null, 2) + "\n");
+// On Windows a file being read for a moment (the dev server watches src/) cannot be
+// opened for writing, so the write is tried again a few times.
+for (let attempt = 0; ; attempt += 1) {
+  try {
+    fs.writeFileSync(OUT, JSON.stringify(catalog, null, 2) + "\n");
+    break;
+  } catch (error) {
+    if (attempt >= 6) throw error;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250 * (attempt + 1));
+  }
+}
 const words = [...catalog.strings, ...catalog.templates].join(" ").split(/\s+/).length;
 console.log(
   `strings ${catalog.strings.length}, templates ${catalog.templates.length}, words ${words}`,

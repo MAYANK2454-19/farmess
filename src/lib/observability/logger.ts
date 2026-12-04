@@ -3,7 +3,7 @@
  *
  * One JSON object per line so Vercel's log viewer (and any drain) can filter
  * by field. Logs never include request bodies, cookies, tokens, emails or
- * phone numbers — only operational metadata.
+ * phone numbers, only operational metadata.
  */
 
 export type LogLevel = "info" | "warn" | "error";

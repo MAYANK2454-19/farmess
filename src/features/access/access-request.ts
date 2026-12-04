@@ -49,18 +49,18 @@ export function parseAccessRequest(body: unknown): ParseResult<AccessRequestInpu
   }
 
   const requesterName = textWithin(body.requester_name, 2, 80);
-  if (!requesterName) return { ok: false, error: "Enter your name (2–80 characters)." };
+  if (!requesterName) return { ok: false, error: "Enter your name (2-80 characters)." };
 
   const organisationName = textWithin(body.organisation_name, 2, 120);
   if (!organisationName) {
-    return { ok: false, error: "Enter your organisation or business name (2–120 characters)." };
+    return { ok: false, error: "Enter your organisation or business name (2-120 characters)." };
   }
 
   const reason = textWithin(body.reason, 20, 500);
   if (!reason) {
     return {
       ok: false,
-      error: "Describe your business and why you need access (20–500 characters).",
+      error: "Describe your business and why you need access (20-500 characters).",
     };
   }
 

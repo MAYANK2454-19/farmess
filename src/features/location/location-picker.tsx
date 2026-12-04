@@ -42,7 +42,7 @@ type ReversePlace = {
 export function describeLocation(value: LocationValue): string | null {
   const parts = [value.district, value.state].filter(Boolean);
   if (parts.length === 0) return null;
-  return parts.join(", ") + (value.pincode ? ` — ${value.pincode}` : "");
+  return parts.join(", ") + (value.pincode ? ` - ${value.pincode}` : "");
 }
 
 export function LocationPicker({
@@ -77,7 +77,7 @@ export function LocationPicker({
       if (!response.ok || !result.place) throw new Error(result.error ?? "PIN lookup failed.");
       const place = result.place;
       if (value.state && value.state !== place.state) {
-        setNote(`PIN ${pin} is in ${place.district}, ${place.state} — state and district updated.`);
+        setNote(`PIN ${pin} is in ${place.district}, ${place.state}. State and district updated.`);
       } else {
         setNote(`PIN ${pin} confirmed by India Post: ${place.district}, ${place.state}.`);
       }

@@ -20,7 +20,7 @@ const ROLE_LABEL: Record<RequestableRole, string> = {
 
 const STATUS_LABEL: Record<AccessRequest["status"], string> = {
   pending: "Waiting for review",
-  approved: "Approved — sign out and sign in again",
+  approved: "Approved. Sign out and sign in again",
   rejected: "Not approved",
 };
 

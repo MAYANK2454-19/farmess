@@ -13,7 +13,7 @@ Trained on every mandi of the same crop in the state, each with the weather of i
 
 | Group                    | Inputs                                                                                                                         |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Price (same as model 2)  | Recent changes over 1–10 reports, distance from the 10-report average, volatility, season, reporting gap                       |
+| Price (same as model 2)  | Recent changes over 1-10 reports, distance from the 10-report average, volatility, season, reporting gap                       |
 | Weather already seen     | Rain over the last 3, 7 and 30 days; mean maximum and minimum temperature over 7 days; how warm the week was against the month |
 | Weather on forecast days | Total rain, the wettest day and the mean maximum temperature between the latest report and the forecast date                   |
 
@@ -40,25 +40,86 @@ that passes on price patterns alone is not presented as a weather effect.
 When the weather model is shown, the same forecast is repeated for three cases at the last
 forecast date:
 
-- **If it stays dry** — no rain on the forecast days;
-- **With the forecast rain** — what Open-Meteo expects;
-- **With heavy rain** — as wet as the wettest tenth of past periods of the same length.
+- **If it stays dry**: no rain on the forecast days;
+- **With the forecast rain**: what Open-Meteo expects;
+- **With heavy rain**: as wet as the wettest tenth of past periods of the same length.
 
 These are what-if estimates learned from past weeks with similar weather, not a weather
 forecast and not a guarantee. If past periods never reached 10 mm of rain, or the model found no
 rain effect, the panel says so instead of showing numbers.
 
-## Checked on real data (27 Nov 2026, Jammu and Kashmir)
+## When no forecast is made at all
 
-| Mandi and crop         | Baseline error | Weather model (known-only) | Shown? |
-| ---------------------- | -------------- | -------------------------- | ------ |
-| Tomato, Narwal Jammu   | ₹322           | ₹281                       | Yes    |
-| Onion, Kathua          | ₹398           | ₹385                       | Yes    |
-| Potato, Narwal Jammu   | ₹28            | ₹39                        | No     |
-| Cauliflower, Parimpore | ₹345           | ₹359                       | No     |
+These rules apply to all three models and come before any testing (`price-forecast.ts`):
 
-Errors are the average absolute error per quintal over the next 7 reports. Where the model does
-not beat the baseline, no weather forecast is shown.
+- **Out of date.** A forecast covers the next 7 reports after the latest saved one. Once those
+  dates have passed (more than 7 days for a mandi that reports daily, never more than 14), the
+  panel shows the trend and says the prices are out of date. It does not print a forecast for
+  dates that are already behind us.
+- **Reporting started again.** A gap of more than 30 days between two reports starts a new
+  stretch of reporting. The models see one stretch at a time, so the price before an off-season
+  is never treated as "the report before" the first one after it, and no forecast is made until
+  the new stretch has 40 reports. On 27 Nov 2026 this held back 13 of the 33 mandi series that
+  had enough history, most of them mandis that had reported nothing for October and most of
+  November. Kathua cauliflower, for example, came back at ₹1,350 after ₹5,000 in September; the
+  earlier code forecast ₹3,065 for the next day.
+- **Likely entry errors.** A report more than 4 times above or below the reports around it
+  (up to 5 on each side) is left out of the trend and the models, and the panel says how many
+  were left out. The saved data had 3 such rows, all at Narwal Jammu in June 2026: tomato at
+  ₹16.50 a quintal and cauliflower at ₹32.50 and ₹42.50, prices per kg entered as per quintal.
+
+## When a tested model is shown
+
+Being ahead of the baseline by a rupee is not enough (`forecast-skill.ts`). A model is shown
+only when, on the reports it was tested on, its error was
+
+- more than 2% below the baseline's over the whole test, and
+- below the baseline's in the earlier half of the test and in the later half.
+
+Why: the rule was tried on the saved prices themselves. It was applied to the first two thirds
+of each test and the model was then scored on the last third.
+
+| Model            | Rule on the first two thirds | Series passing | Still ahead on the last third | Error there, against the baseline |
+| ---------------- | ---------------------------- | -------------- | ----------------------------- | --------------------------------- |
+| Statistical      | Simply ahead                 | 19 of 37       | 10                            | 5% lower                          |
+| Statistical      | Ahead in each third, by 2%   | 12 of 37       | 6                             | 10% lower                         |
+| Machine learning | Simply ahead                 | 17 of 34       | 12                            | 4% lower                          |
+| Machine learning | Ahead in each third, by 2%   | 11 of 34       | 10                            | 5% lower                          |
+
+Fewer forecasts are shown; the ones shown hold up better.
+
+## What was tried to make the models themselves more accurate
+
+On 4 Dec 2026 twelve variants were compared on reports held back from them (stretches that
+ended before October for choosing, stretches still running in November for confirming):
+
+- statistical: more ways to forecast (pull back towards the recent average, medians, "no
+  change" as a choice), choosing on all earlier reports, averaging the best three;
+- machine learning: shrinking predictions towards "no change", position within the last 30
+  reports, and signals from the other mandis of the same crop (how far this mandi stands from
+  their median, and how that median moved in 3 and 7 days).
+
+None was reliably better than what is in use: every variant's error stayed within 96% to 104%
+of the baseline's across the 37 stretches, and no ordering held on both sets. Over one to
+seven reports ahead, a mandi's modal price is close to a random walk, and one year of history
+for about six mandis a crop is not enough to learn more. The models were left as they are. More
+history (several years, more mandis) is the change most likely to help.
+
+## Checked on real data (reports to 27 Nov 2026, Jammu and Kashmir)
+
+Run on 4 Dec 2026 over every saved series (52 mandi series in five states) with the rules above.
+
+| Mandi and crop            | Baseline error | Weather model (known-only) | Shown?                    |
+| ------------------------- | -------------- | -------------------------- | ------------------------- |
+| Tomato, Narwal Jammu      | ₹322           | ₹274                       | Yes                       |
+| Onion, Narwal Jammu       | ₹414           | ₹407                       | No, ahead by less than 2% |
+| Potato, Narwal Jammu      | ₹28            | ₹37                        | No                        |
+| Cauliflower, Narwal Jammu | ₹501           | ₹532                       | No                        |
+
+Errors are the average absolute error per quintal over the next 7 reports. Across all 52
+series no model was shown without clearly beating the baseline, and no forecast fell outside
+half to twice the latest price. A forecast of some kind is shown for 4 series: tomato at Narwal
+Jammu, garlic at Parimpore and Kathua, and potato at Bareilly.
 
 ## Limits
 

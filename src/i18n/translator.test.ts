@@ -47,6 +47,20 @@ test("a value that is itself interface text is translated inside a template", ()
   assert.equal(translate("Request is pending"), "अनुरोध लंबित है");
 });
 
+test("facts joined by a dot are translated one by one", () => {
+  assert.equal(translate("₹500 · pending"), "₹500 · लंबित");
+  assert.equal(translate("pending · quintal"), "लंबित · क्विंटल");
+  assert.equal(translate(" · quintal"), " · क्विंटल");
+  // Nothing in it is interface text: left alone, like any other unknown text.
+  assert.equal(translate("Ramesh · Jammu"), null);
+  // A whole entry still wins over its pieces.
+  const withWhole = createTranslator({
+    strings: { "pending · quintal": "पूरा वाक्य", pending: "लंबित" },
+    templates: {},
+  });
+  assert.equal(withWhole("pending · quintal"), "पूरा वाक्य");
+});
+
 test("gaps may change order in the translation", () => {
   assert.equal(translate("Rated 5 by Asha"), "Asha ने 5 दिया");
 });

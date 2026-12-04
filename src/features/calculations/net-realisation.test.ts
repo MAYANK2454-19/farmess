@@ -101,4 +101,47 @@ test("allows costs to exceed the expected sale value and reports a negative net"
 
   assert.equal(result.status, "complete");
   assert.equal(result.netRealisation, "-100.00");
+  assert.equal(result.netPerUnit, "-100.00");
+});
+
+test("reports what is left per unit, the figure to set against another rate", () => {
+  // The worked example on the home page: 10 quintal at ₹1,800 with ₹3,000 of costs.
+  const example = calculateNetRealisation(
+    completeInput({
+      quantity: "10",
+      expectedPricePerUnit: "1800",
+      transportCost: "1500",
+      handlingPackagingCost: "600",
+      marketCharges: "360",
+      storageCost: "0",
+      expectedQualityLoss: "540",
+      otherDeductions: "0",
+    }),
+  );
+  assert.equal(example.netRealisation, "15000.00");
+  assert.equal(example.netPerUnit, "1500.00");
+
+  // 7 quintal at ₹2,000 less ₹1,400 of costs leaves ₹12,600: ₹1,800 a quintal.
+  const seven = calculateNetRealisation(completeInput({ quantity: "7" }));
+  assert.equal(seven.netRealisation, "12600.00");
+  assert.equal(seven.netPerUnit, "1800.00");
+  // Rounded to the nearest paise: ₹100 over 3 quintal is ₹33.333...
+  const third = calculateNetRealisation(
+    completeInput({
+      quantity: "3",
+      expectedPricePerUnit: "100",
+      transportCost: "200",
+      handlingPackagingCost: "0",
+      marketCharges: "0",
+      storageCost: "0",
+      expectedQualityLoss: "0",
+      otherDeductions: "0",
+    }),
+  );
+  assert.equal(third.netRealisation, "100.00");
+  assert.equal(third.netPerUnit, "33.33");
+
+  // Nothing is shown per unit until the whole calculation is complete.
+  assert.equal(calculateNetRealisation(completeInput({ storageCost: "" })).netPerUnit, null);
+  assert.equal(calculateNetRealisation(completeInput({ quantity: "0" })).netPerUnit, null);
 });

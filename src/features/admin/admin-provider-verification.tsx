@@ -190,7 +190,7 @@ export function AdminProviderVerificationConsole({
                 <span>
                   Availability{" "}
                   <strong>
-                    {dateLabel(listing.available_from)} – {dateLabel(listing.available_until)}
+                    {dateLabel(listing.available_from)} - {dateLabel(listing.available_until)}
                   </strong>
                 </span>
                 <span>
@@ -227,7 +227,7 @@ export function AdminProviderVerificationConsole({
                   </select>
                 </label>
                 <label>
-                  Review note (20–500 characters)
+                  Review note (20-500 characters)
                   <textarea
                     value={notes[listing.id] ?? ""}
                     onChange={(event) =>

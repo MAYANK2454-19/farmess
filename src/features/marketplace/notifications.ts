@@ -50,10 +50,10 @@ export function createNotificationDraft(
     throw new Error("Recipient, related record and event version are required.");
   }
   if (!title || title.length > 120) {
-    throw new Error("Notification title must contain 1–120 characters.");
+    throw new Error("Notification title must contain 1-120 characters.");
   }
   if (!body || body.length > 280) {
-    throw new Error("Notification body must contain 1–280 characters.");
+    throw new Error("Notification body must contain 1-280 characters.");
   }
   if (/\b(?:\+?\d[\d\s()-]{7,}\d)\b/.test(body)) {
     throw new Error("Notification body must not contain a phone number.");

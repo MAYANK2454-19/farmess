@@ -69,7 +69,7 @@ export function RateForm({
               />
               <span aria-hidden="true">★</span>
               <span className="sr-only">
-                {value} star{value === 1 ? "" : "s"}: {WORDS[value]}
+                {value === 1 ? "1 star" : `${value} stars`}: {WORDS[value]}
               </span>
             </label>
           ))}

@@ -1,5 +1,5 @@
 /*
- * Farmess design system — shell, typography and shared primitives.
+ * Farmess design system: shell, typography and shared primitives.
  *
  * Loaded after globals.css (see app/layout.tsx), so these rules take
  * precedence over legacy feature styles while every existing class name
@@ -1479,6 +1479,264 @@ textarea:focus-visible {
   color: var(--muted);
   border-top: 1px solid var(--line);
   font-size: 14px;
+}
+
+/* ---------- Government-registered warehouses ---------- */
+
+.registered-storage {
+  margin-top: 28px;
+}
+
+.registered-storage-area {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 280px));
+  gap: 14px;
+  padding: 4px 20px 16px;
+}
+
+.registered-storage-group {
+  margin: 0;
+  padding: 14px 20px 10px;
+  color: var(--text);
+  border-top: 1px solid var(--line);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.registered-storage-none,
+.registered-storage-source {
+  margin: 0;
+  padding: 4px 20px 16px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.registered-storage-source {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.registered-storage-source a {
+  color: var(--khet-mid);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.registered-storage-more {
+  margin: 4px 20px 18px;
+}
+
+.registered-store-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.registered-store {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.registered-store-main {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.registered-store h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.registered-store-operator,
+.registered-store-address {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.registered-store-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0 0;
+}
+
+.registered-store-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.registered-store-facts dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.registered-store-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- Shared transport ---------- */
+
+.shared-trips {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  background: var(--brand-tint);
+  border-radius: 10px;
+}
+
+.shared-trips h4 {
+  margin: 0 0 6px;
+  color: var(--khet);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.shared-trip-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shared-trip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.shared-trip-row strong {
+  color: var(--text);
+}
+
+.shared-trip-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  color: var(--text-secondary);
+  background: var(--haldi-soft);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.shared-trip-note.over {
+  background: var(--mitti-soft);
+}
+
+.operator-trips {
+  display: grid;
+  gap: 14px;
+  padding: 0 20px 18px;
+}
+
+.operator-trip {
+  padding: 14px 16px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.operator-trip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 18px;
+}
+
+.operator-trip-head strong {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.operator-trip-head span,
+.operator-trip p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.operator-trip table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.operator-trip th,
+.operator-trip td {
+  padding: 7px 8px 7px 0;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+
+.operator-trip th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.operator-trip .over {
+  color: #9a4324;
+  font-weight: 600;
+}
+
+/* ---------- Public pages (no account needed) ---------- */
+
+.public-page .landing-header {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.public-page .content {
+  margin: 0 auto;
+}
+
+.public-page .landing-footer {
+  margin-top: 16px;
+}
+
+.landing-open-note {
+  margin: 14px 0 0;
+  color: rgba(245, 243, 236, 0.74);
+  font-size: 15px;
+}
+
+.auth-public-link {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.auth-public-link a {
+  color: var(--khet-mid);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ---------- Responsive ---------- */

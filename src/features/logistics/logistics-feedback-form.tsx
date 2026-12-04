@@ -82,11 +82,11 @@ export function LogisticsFeedbackForm({
             required
           >
             <option value="">Choose a rating</option>
-            <option value="1">1 — Not useful</option>
-            <option value="2">2 — Slightly useful</option>
-            <option value="3">3 — Acceptable</option>
-            <option value="4">4 — Useful</option>
-            <option value="5">5 — Very useful</option>
+            <option value="1">1 · Not useful</option>
+            <option value="2">2 · Slightly useful</option>
+            <option value="3">3 · Acceptable</option>
+            <option value="4">4 · Useful</option>
+            <option value="5">5 · Very useful</option>
           </select>
         </label>
         <label className="form-field">

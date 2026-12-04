@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Farmess demo seed — clearly labelled sample data so evaluators can test the
+ * Farmess demo seed: clearly labelled sample data so evaluators can test the
  * farmer, buyer and transport/storage journeys.
  *
  * What it creates (all marked DEMO):
@@ -16,7 +16,7 @@
  * Rows are written while signed in as each demo user, so the same Row Level
  * Security and database triggers apply as for real users.
  *
- * Usage (from the farmess folder, values in your shell — never commit them):
+ * Usage (from the farmess folder, values in your shell, never commit them):
  *   NEXT_PUBLIC_SUPABASE_URL=...  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
  *   SUPABASE_SECRET_KEY=...       FARMESS_DEMO_PASSWORD=...
  *   node scripts/seed-demo-data.mjs             # dry run: shows the plan
@@ -26,7 +26,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 const DEMO_TAG = "DEMO DATA";
-const DEMO_NOTE = `${DEMO_TAG} — sample record for evaluation, not a real listing.`;
+const DEMO_NOTE = `${DEMO_TAG}: sample record for evaluation, not a real listing.`;
 const EMAIL_DOMAIN = process.env.FARMESS_DEMO_EMAIL_DOMAIN || "farmess-demo.test";
 
 const ACCOUNTS = {
@@ -133,7 +133,8 @@ async function seedFarmer(userId) {
     .eq("id", userId);
   if (profile.error) throw new Error(`Farmer profile: ${profile.error.message}`);
 
-  const existing = await farmer.from("produce_lots").select("id").eq("notes", DEMO_NOTE);
+  // Matched on the tag, so lots seeded with an earlier wording of the note are found too.
+  const existing = await farmer.from("produce_lots").select("id").like("notes", `${DEMO_TAG}%`);
   if (existing.error) throw existing.error;
   if ((existing.data ?? []).length > 0) return "farmer lots already present";
 
@@ -169,7 +170,7 @@ async function seedFarmer(userId) {
     .eq("id", tomato.id)
     .eq("status", "draft");
   if (published.error) {
-    return `3 lots created; publishing failed (${published.error.message}) — publish from My Produce`;
+    return `3 lots created; publishing failed (${published.error.message}); publish from My Produce`;
   }
   return "3 lots created, Tomato published to buyers";
 }
@@ -324,7 +325,7 @@ async function main() {
   console.log(`- farmer: ${await seedFarmer(users.farmer.id)}`);
   console.log(`- operator: ${await seedOperator(users.operator.id)}`);
   console.log(`- buyer: ${await seedBuyer(users.buyer.id)}`);
-  console.log("Done. Market prices are not seeded — import real OGD data from /admin/market-data.");
+  console.log("Done. Market prices are not seeded. Import real OGD data from /admin/market-data.");
 }
 
 main().catch((error) => {

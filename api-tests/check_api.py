@@ -3,7 +3,7 @@
 
 Reads the API collection in endpoints.json (method, path, sample query/body and
 expected status codes), sends each request and prints a table with the return
-code, response time and request ID. Standard library only — no installs.
+code, response time and request ID. Standard library only, no installs.
 
 Modes
   Signed out (default): proves protected endpoints refuse access (401) and

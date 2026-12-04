@@ -4,19 +4,19 @@ Farmess ships a seed script so evaluators can test the farmer, buyer and transpo
 
 ## What it creates
 
-| Account             | Email (default domain `farmess-demo.test`) | Seeded records                                                                                                                       |
-| ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Farmer              | `demo-farmer@…`                            | Profile with own transport (tractor-trolley, 25 q), farm size and crops; 3 produce lots — Tomato (published to buyers), Apple, Onion |
-| Buyer               | `demo-buyer@…`                             | Organisation and buyer type; one active Tomato requirement (5–20 q, Jammu)                                                           |
-| Transport & storage | `demo-operator@…`                          | Organisation, services, fleet and cold chain; one transport and one cold-storage listing near Jammu                                  |
+| Account             | Email (default domain `farmess-demo.test`) | Seeded records                                                                                                                      |
+| ------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Farmer              | `demo-farmer@…`                            | Profile with own transport (tractor-trolley, 25 q), farm size and crops; 3 produce lots: Tomato (published to buyers), Apple, Onion |
+| Buyer               | `demo-buyer@…`                             | Organisation and buyer type; one active Tomato requirement (5-20 q, Jammu)                                                          |
+| Transport & storage | `demo-operator@…`                          | Organisation, services, fleet and cold chain; one transport and one cold-storage listing near Jammu                                 |
 
 Rows are inserted while signed in as each demo user, so Row Level Security and database triggers apply exactly as for real users. Running the script again does not duplicate records.
 
 ## What it never creates
 
-- **Mandi prices** — import real OGD India / AGMARKNET observations from `/admin/market-data` with `DATA_GOV_IN_API_KEY` configured.
-- **Forecasts or ML labels** — models train only on genuine data (see `ml/market_forecast/README.md`).
-- **Admin accounts** — admins are provisioned only by the project owner.
+- **Mandi prices**: import real OGD India / AGMARKNET observations from `/admin/market-data` with `DATA_GOV_IN_API_KEY` configured.
+- **Forecasts or ML labels**: models train only on genuine data (see `ml/market_forecast/README.md`).
+- **Admin accounts**: admins are provisioned only by the project owner.
 
 ## Running it
 

@@ -71,7 +71,7 @@ npm run dev
 
 Open **http://localhost:3000**. If port 3000 is occupied, Next.js will print the alternate local URL in the terminal.
 
-The web app and Next.js API routes run locally. Authentication, database reads/writes, and Row Level Security use the connected team Supabase project, so records created during this run are stored in that shared cloud database—not in a local database.
+The web app and Next.js API routes run locally. Authentication, database reads/writes, and Row Level Security use the connected team Supabase project, so records created during this run are stored in that shared cloud database, not in a local database.
 
 ## 6. Run quality checks
 

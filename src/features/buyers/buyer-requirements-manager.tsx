@@ -348,7 +348,7 @@ export function BuyerRequirementsManager() {
                   <p>{[item.variety, item.grade, item.market_area].filter(Boolean).join(" · ")}</p>
                   <span>
                     {item.min_quantity}
-                    {item.max_quantity !== null ? `–${item.max_quantity}` : "+"} {item.unit}
+                    {item.max_quantity !== null ? `-${item.max_quantity}` : "+"} {item.unit}
                     {" · "}
                     {priceLabel(item.target_price_paise_per_quintal)}
                     {" · "}

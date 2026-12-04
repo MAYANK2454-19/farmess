@@ -24,7 +24,7 @@ Use Python 3.12. Create a virtual environment, install `requirements.txt`, then 
 
 `--as-of` defaults to today (UTC). Published forecast points always start the day after it.
 
-Each series needs at least 120 unique dated observations and keeps at least 90 for training. The final chronological ~20% is a walk-forward holdout: from every holdout origin the fixed model forecasts recursively for each horizon step, using only observations before that origin — exactly how the published forecast is produced. Features are lag, rolling and seasonal values plus the calendar gap since the previous report, because mandis do not report every day.
+Each series needs at least 120 unique dated observations and keeps at least 90 for training. The final chronological ~20% is a walk-forward holdout: from every holdout origin the fixed model forecasts recursively for each horizon step, using only observations before that origin, exactly how the published forecast is produced. Features are lag, rolling and seasonal values plus the calendar gap since the previous report, because mandis do not report every day.
 
 A series becomes a `candidate` only when it beats last-observation persistence on **both MAE and sMAPE at every horizon step**. Otherwise it is rejected. A series whose latest observation is more than 7 days before `--as-of` is marked `stale_data` and receives no forecast. The output directory receives model artifacts, manifests (with a per-horizon evaluation table), forecast points and a summary.
 

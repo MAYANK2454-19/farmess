@@ -31,6 +31,11 @@ export type NetRealisationResult = {
   grossSaleValue: string | null;
   deductionsTotal: string | null;
   netRealisation: string | null;
+  /**
+   * What is left for each unit sold (per kg, quintal or tonne, as selected) after every
+   * deduction. This is the figure to set against another mandi's rate or a buyer's offer.
+   */
+  netPerUnit: string | null;
   deductionBreakdown: Record<DeductionField, string | null>;
   missingFields: CalculationField[];
   errors: Partial<Record<CalculationField, string>>;
@@ -77,6 +82,13 @@ function formatPaise(value: bigint): string {
   const paise = (absolute % 100n).toString().padStart(2, "0");
 
   return sign + rupees.toString() + "." + paise;
+}
+
+/** An amount in paise for the whole lot, as paise per unit (rounded to the nearest paise). */
+function perUnit(amountPaise: bigint, quantityMilli: bigint): bigint {
+  const scaled = (amountPaise < 0n ? -amountPaise : amountPaise) * 1000n;
+  const rounded = (scaled + quantityMilli / 2n) / quantityMilli;
+  return amountPaise < 0n ? -rounded : rounded;
 }
 
 function readRequiredValue(
@@ -158,9 +170,14 @@ export function calculateNetRealisation(input: NetRealisationInput): NetRealisat
   const deductionsTotal =
     allDeductionsProvided && !hasErrors ? formatPaise(deductionsTotalPaise) : null;
 
-  const netRealisation =
+  const netPaise =
     status === "complete" && grossSaleValuePaise !== null
-      ? formatPaise(grossSaleValuePaise - deductionsTotalPaise)
+      ? grossSaleValuePaise - deductionsTotalPaise
+      : null;
+  const netRealisation = netPaise === null ? null : formatPaise(netPaise);
+  const netPerUnit =
+    netPaise !== null && validQuantity !== null
+      ? formatPaise(perUnit(netPaise, validQuantity))
       : null;
 
   return {
@@ -168,6 +185,7 @@ export function calculateNetRealisation(input: NetRealisationInput): NetRealisat
     grossSaleValue: grossSaleValuePaise === null ? null : formatPaise(grossSaleValuePaise),
     deductionsTotal,
     netRealisation,
+    netPerUnit,
     deductionBreakdown,
     missingFields,
     errors,

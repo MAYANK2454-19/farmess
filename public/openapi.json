@@ -3,7 +3,7 @@
   "info": {
     "title": "Farmess API",
     "version": "1.1.0",
-    "description": "Server route handlers for Farmess (Next.js App Router). Authentication is the Supabase SSR session cookie set by /login — sign in on the same origin, then use \"Try it out\". Role checks run in every handler and Row Level Security is enforced in PostgreSQL. Sessions end after 30 minutes without activity and 12 hours after sign-in (admin accounts: 15 minutes and 8 hours); a request on an ended session is answered 401 with code `session_expired`. Errors are JSON objects with an `error` message; 401 = not signed in, 403 = wrong role or not the record owner, 409 = state conflict, 503 = provider or key unavailable (no data is ever fabricated)."
+    "description": "Server route handlers for Farmess (Next.js App Router). Authentication is the Supabase SSR session cookie set by /login. Sign in on the same origin, then use \"Try it out\". Role checks run in every handler and Row Level Security is enforced in PostgreSQL. Sessions end after 30 minutes without activity and 12 hours after sign-in (admin accounts: 15 minutes and 8 hours); a request on an ended session is answered 401 with code `session_expired`. Errors are JSON objects with an `error` message; 401 = not signed in, 403 = wrong role or not the record owner, 409 = state conflict, 503 = provider or key unavailable (no data is ever fabricated)."
   },
   "servers": [
     {
@@ -96,7 +96,7 @@
           },
           "location": {
             "type": "string",
-            "description": "Village, locality or nearby market area — not an exact home address.",
+            "description": "Village, locality or nearby market area, not an exact home address.",
             "example": "Narwal mandi area, Jammu"
           },
           "availableAt": {
@@ -190,7 +190,7 @@
         }
       },
       "Unavailable": {
-        "description": "External provider, key or database unavailable — no fallback data is invented",
+        "description": "External provider, key or database unavailable. No fallback data is invented",
         "content": {
           "application/json": {
             "schema": {
@@ -663,10 +663,44 @@
         "description": "Ranking version rules-v3: ratings from farmers a provider has served move a score by at most 5 points either way (fewer than 3 ratings count partly; no ratings = no change). Each result carries `providerRating` and `scoreBreakdown.reputation`."
       }
     },
+    "/api/logistics/registered-storage": {
+      "get": {
+        "tags": ["Logistics"],
+        "summary": "Government-registered (WDRA) warehouses in a district and the rest of its state",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active registered warehouses from the dated copy of WDRA's public list, the chosen district first, with the date the copy was taken"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/api/logistics/feedback": {
       "post": {
         "tags": ["Logistics"],
-        "summary": "Rate a recommendation 1–5 (training label for the offline ranker)",
+        "summary": "Rate a recommendation 1-5 (training label for the offline ranker)",
         "requestBody": {
           "required": true,
           "content": {
@@ -706,7 +740,7 @@
         "summary": "The farmer's transport/storage requests",
         "responses": {
           "200": {
-            "description": "Requests and provider responses"
+            "description": "Active listings, the farmer's requests with provider responses, and for shared transport how full each trip is (farmers and weight only)"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1112,7 +1146,7 @@
       },
       "patch": {
         "tags": ["Operator"],
-        "summary": "Accept or decline a pending request, or cancel an accepted one (action: cancel) — also action=complete to mark an accepted request completed, action=cancel to cancel an accepted one",
+        "summary": "Accept or decline a pending request, or cancel an accepted one (action: cancel). Also action=complete to mark an accepted request completed, action=cancel to cancel an accepted one",
         "requestBody": {
           "required": true,
           "content": {
@@ -1447,7 +1481,7 @@
     "/api/admin/provider-verification": {
       "patch": {
         "tags": ["Admin"],
-        "summary": "Change a provider listing's verification state with a 20–500 character review note (audited, same-origin only)",
+        "summary": "Change a provider listing's verification state with a 20-500 character review note (audited, same-origin only)",
         "requestBody": {
           "required": true,
           "content": {

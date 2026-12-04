@@ -900,7 +900,7 @@ export function districtsForState(state: string): readonly string[] {
   return INDIA_DISTRICTS[state] ?? [];
 }
 
-/** Indian PIN codes are six digits and never start with 0 (first digit 1–9). */
+/** Indian PIN codes are six digits and never start with 0 (first digit 1-9). */
 export function isValidPincode(value: string): boolean {
   return /^[1-9][0-9]{5}$/.test(value);
 }

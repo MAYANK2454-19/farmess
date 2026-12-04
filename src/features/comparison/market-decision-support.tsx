@@ -92,7 +92,7 @@ function formatDate(value: string) {
 }
 
 function formatMoney(value: string | null) {
-  if (value === null) return "—";
+  if (value === null) return "-";
   const amount = Number(value);
   if (!Number.isFinite(amount)) return value;
   return new Intl.NumberFormat("en-IN", {
@@ -350,7 +350,8 @@ export function MarketDecisionSupport() {
                   </p>
                   <h4>{option.label}</h4>
                   <p className="market-decision-price">
-                    {option.modalPricePerUnit} {option.priceUnit}
+                    {option.modalPricePerUnit}{" "}
+                    {option.priceUnit === "INR/quintal" ? "₹ per quintal" : option.priceUnit}
                   </p>
                 </div>
                 <div className="market-decision-observation">

@@ -233,16 +233,16 @@ truth for what may start.
 
 ## Files
 
-- `src/lib/market-data/auto-import.ts` — rules and the import loop (tested).
-- `src/lib/market-data/auto-import-server.ts` — claims, background job, today's prices,
+- `src/lib/market-data/auto-import.ts`: rules and the import loop (tested).
+- `src/lib/market-data/auto-import-server.ts`: claims, background job, today's prices,
   district names.
-- `src/features/market-data/fetch-progress.ts` — what the panel says and when it asks again
+- `src/features/market-data/fetch-progress.ts`: what the panel says and when it asks again
   (tested).
-- `src/lib/location/india.ts` — district-name matching and the checked source names (tested).
-- `src/lib/market-data/history-import.ts` — shared with the admin import.
-- `src/app/api/market-history/ensure/route.ts` — status and trigger.
+- `src/lib/location/india.ts`: district-name matching and the checked source names (tested).
+- `src/lib/market-data/history-import.ts`: shared with the admin import.
+- `src/app/api/market-history/ensure/route.ts`: status and trigger.
 - `supabase/migrations/20261127023511_farmess_auto_import_weather_ratings_sessions.sql` and
-  `20261127050021_farmess_offer_fix_and_current_price_ingest.sql` — database functions.
+  `20261127050021_farmess_offer_fix_and_current_price_ingest.sql`: database functions.
 
 ## Note on speed
 

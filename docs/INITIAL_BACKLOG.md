@@ -1,4 +1,4 @@
-# Farmess — Initial collaborative build backlog
+# Farmess: Initial collaborative build backlog
 
 **Project:** CodeFarm · Team 13 · Farmess  
 **Team lead / integration owner:** Mayank  
@@ -17,7 +17,7 @@ This backlog starts the six contributors in separate ownership areas. It is not 
 
 ## First six issues
 
-### FARMESS-01 — App shell and farmer route foundation
+### FARMESS-01: App shell and farmer route foundation
 
 **Owner:** Mayank · **Priority:** P0 · **Initial branch:** `feat/01-farmer-route-foundation`
 
@@ -34,7 +34,7 @@ This backlog starts the six contributors in separate ownership areas. It is not 
 
 **Shared files to coordinate:** `src/app/**`, `src/components/workspace-layout.tsx`, `src/app/globals.css`.
 
-### FARMESS-02 — Authentication, profile and database security foundation
+### FARMESS-02: Authentication, profile and database security foundation
 
 **Owner:** Prince Kumar · **Priority:** P0 · **Initial branch:** `feat/02-auth-database-foundation`
 
@@ -51,7 +51,7 @@ This backlog starts the six contributors in separate ownership areas. It is not 
 
 **Shared files to coordinate:** `package.json`, `.env.example`, `supabase/migrations/**`, `src/lib/supabase/**`, generated database types.
 
-### FARMESS-03 — Figma parity and reusable responsive UI
+### FARMESS-03: Figma parity and reusable responsive UI
 
 **Owner:** Bhavishya Jain · **Priority:** P0 · **Initial branch:** `feat/03-figma-ui-parity`
 
@@ -68,7 +68,7 @@ This backlog starts the six contributors in separate ownership areas. It is not 
 
 **Shared files to coordinate:** `src/app/globals.css`, `src/components/ui/**`, layout and farmer page files.
 
-### FARMESS-04 — Market-source validation and market-data adapter
+### FARMESS-04: Market-source validation and market-data adapter
 
 **Owner:** Yash · **Priority:** P0 · **Initial branch:** `feat/04-market-data-provider`
 
@@ -85,7 +85,7 @@ This backlog starts the six contributors in separate ownership areas. It is not 
 
 **Shared files to coordinate:** market domain types, any migration, `src/app/api/market-prices/**`, `src/lib/market-data/**`.
 
-### FARMESS-05 — Net-return calculator and comparison contract
+### FARMESS-05: Net-return calculator and comparison contract
 
 **Owner:** Rajan Kumar · **Priority:** P0 · **Initial branch:** `feat/05-net-return-calculator`
 
@@ -103,7 +103,7 @@ This backlog starts the six contributors in separate ownership areas. It is not 
 
 **Shared files to coordinate:** calculation types, `src/lib/calculations/**`, `src/features/net-return/**`, snapshots migration if required.
 
-### FARMESS-06 — Buyer, logistics, notification lifecycle and E2E QA
+### FARMESS-06: Buyer, logistics, notification lifecycle and E2E QA
 
 **Owner:** Atharv Singh · **Priority:** P1 for marketplace; P0 notification foundation · **Initial branch:** `feat/06-marketplace-and-notifications`
 

@@ -41,12 +41,12 @@ export default async function OperatorOverviewPage() {
       <section className="operator-summary" aria-label="Service summary">
         <div>
           <span>Active listings</span>
-          <strong>{listings.error ? "—" : activeListings}</strong>
+          <strong>{listings.error ? "-" : activeListings}</strong>
           <Link href="/operator/services">Manage services →</Link>
         </div>
         <div>
           <span>Pending requests</span>
-          <strong>{requests.error ? "—" : pendingRequests}</strong>
+          <strong>{requests.error ? "-" : pendingRequests}</strong>
           <Link href="/operator/requests">Review requests →</Link>
         </div>
       </section>

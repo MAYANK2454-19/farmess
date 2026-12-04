@@ -77,25 +77,95 @@ const SCRIPT_OF = {
   Malayalam: "Malayalam",
   Odia: "Oriya",
 };
-const INDIAN_SCRIPTS = [...new Set(Object.values(SCRIPT_OF))];
+const RTL_SCRIPT = /Arabic/;
+/** Names that are right to leave exactly as they are, so a string made only of these may come back unchanged. */
+const UNCHANGED = new Set(
+  (
+    "farmess agmarknet data gov in open meteo openstreetmap heigit openrouteservice ogd india post " +
+    "pin gps api csv json http https iso id km kg mm ok url sms otp"
+  ).split(" "),
+);
+
+const latinWords = (text) =>
+  (text.replace(/\{\d+\}/g, " ").match(/[A-Za-z]+/g) ?? []).map((word) => word.toLowerCase());
+
+/** The en dash and the em dash, as a character class. Built from their codes so this file holds neither. */
+const LONG_DASH = `[${String.fromCharCode(0x2013, 0x2014)}]`;
+const HAS_LONG_DASH = new RegExp(LONG_DASH);
 
 /**
- * Letters from an Indian script other than the language's own mean the model
- * slipped into another language or produced garbled text.
+ * Decides whether a translation can be shown. The model sometimes answers in
+ * another language altogether (Gujarati has come back in Georgian, Telugu in
+ * Hebrew), writes the language in Roman letters, hands the English back
+ * unchanged or garbles a word. None of that is kept: the string is asked for
+ * again on the next run, and until then the page shows the English.
  */
-function foreignScript(language) {
+function usableFor(language) {
   const own = SCRIPT_OF[language.script];
-  const others = INDIAN_SCRIPTS.filter((script) => script !== own);
-  return own ? new RegExp(others.map((script) => `\\p{Script=${script}}`).join("|"), "u") : null;
+  const foreign = own ? new RegExp(`(?![\\p{Script=${own}}\\p{Script=Latin}])\\p{L}`, "u") : null;
+  const ownLetter = own ? new RegExp(`\\p{Script=${own}}`, "u") : null;
+  return (source, translation) => {
+    if (typeof translation !== "string" || translation.trim() === "") return false;
+    if (placeholders(source) !== placeholders(translation)) return false;
+    if (HAS_LONG_DASH.test(translation)) return false;
+    if (foreign && foreign.test(translation)) return false;
+    const english = latinWords(source);
+    if (translation.trim() === source.trim()) return english.every((word) => UNCHANGED.has(word));
+    if (ownLetter) {
+      // Roman letters are right only where they repeat a word of the English text (a name,
+      // an abbreviation). Anything else is the language written in Roman script
+      // ("Koi vi zila"), a garbled word ("Notificatiions") or a stray fragment inside a
+      // word ("स्टeward").
+      // A word the English writes with a capital may be a name ("Vercel", "HTTP"); one it
+      // writes in lower case ("mandi", "quintal") has a word in every language.
+      const names = new Set(
+        (source.match(/[A-Za-z]+/g) ?? [])
+          .filter((word) => /[A-Z]/.test(word))
+          .map((word) => word.toLowerCase()),
+      );
+      // Gaps, web addresses and identifiers (farmess.vercel.app, mark_all_read) are not words.
+      const text = translation
+        .replace(/\{\d+\}/g, (gap) => " ".repeat(gap.length))
+        .replace(/[\w-]+(?:\.[\w-]+)+\S*|\w*_\w*/g, (token) => " ".repeat(token.length));
+      for (const match of text.matchAll(/[A-Za-z]+/g)) {
+        const word = match[0].toLowerCase();
+        if (names.has(word) || UNCHANGED.has(word)) continue;
+        if (word.length > 1) return false;
+        // A lone letter is fine on its own ("A" grade, "q"), not stuck to a word.
+        const before = text[match.index - 1] ?? " ";
+        const after = text[match.index + 1] ?? " ";
+        if (ownLetter.test(before) || ownLetter.test(after)) return false;
+      }
+    }
+    return true;
+  };
 }
 
-function usableFor(language) {
-  const foreign = foreignScript(language);
-  return (source, translation) =>
-    typeof translation === "string" &&
-    translation.trim() !== "" &&
-    placeholders(source) === placeholders(translation) &&
-    !(foreign && foreign.test(translation));
+/**
+ * Small repairs made to every translation before it is checked: no long
+ * dashes, and no English word repeated in brackets after its translation
+ * ("कुल बिक्री मूल्य (Gross sale value)") unless the English has the brackets too.
+ */
+function tidy(source, translation, language) {
+  if (typeof translation !== "string") return translation;
+  const comma = RTL_SCRIPT.test(SCRIPT_OF[language.script] ?? "") ? "، " : ", ";
+  const bracketed = new Set(
+    (source.match(/\([^()]*\)/g) ?? []).map((group) => group.toLowerCase().replace(/\s+/g, "")),
+  );
+  const withoutGloss = translation.replace(/\s*\([A-Za-z][A-Za-z\s,./'-]*\)/g, (group) =>
+    bracketed.has(group.trim().toLowerCase().replace(/\s+/g, "")) ||
+    // A name in brackets ("(AGMARKNET)") is information, not a repeated word.
+    latinWords(group).some((word) => UNCHANGED.has(word))
+      ? group
+      : "",
+  );
+  // Removing the brackets must not leave only the English behind ("Edge").
+  const kept = /[^\sA-Za-z\d\p{P}]/u.test(withoutGloss) ? withoutGloss : translation;
+  return kept
+    .replace(new RegExp(`(\\d)\\s*${LONG_DASH}\\s*(\\d)`, "g"), "$1-$2")
+    .replace(new RegExp(`\\}\\s*${LONG_DASH}\\s*\\{`, "g"), "} - {")
+    .replace(new RegExp(`\\s*${LONG_DASH}\\s*`, "g"), comma)
+    .trim();
 }
 
 function loadDictionary(code) {
@@ -109,20 +179,38 @@ function loadDictionary(code) {
   }
 }
 
+/**
+ * On Windows a file that something else is reading for a moment (the dev
+ * server watching public/, a virus scanner) cannot be opened for writing. The
+ * write is tried again a few times rather than ending the whole language.
+ */
+function writeFileWhenFree(file, text) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      writeFileSync(file, text);
+      return;
+    } catch (error) {
+      if (attempt >= 6) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250 * (attempt + 1));
+    }
+  }
+}
+
 function saveDictionary(language, dictionary, catalog) {
   const usable = usableFor(language);
   // Keep only current catalog entries, in catalog order, so the files stay tidy.
   const strings = {};
   for (const source of catalog.strings) {
-    if (usable(source, dictionary.strings[source])) strings[source] = dictionary.strings[source];
+    const value = tidy(source, dictionary.strings[source], language);
+    if (usable(source, value)) strings[source] = value;
   }
   const templates = {};
   for (const source of catalog.templates) {
-    if (usable(source, dictionary.templates[source]))
-      templates[source] = dictionary.templates[source];
+    const value = tidy(source, dictionary.templates[source], language);
+    if (usable(source, value)) templates[source] = value;
   }
   mkdirSync(OUT_DIR, { recursive: true });
-  writeFileSync(
+  writeFileWhenFree(
     `${OUT_DIR}/${language.code}.json`,
     JSON.stringify(
       {
@@ -150,6 +238,10 @@ function instruction(language) {
     `- Keep numbers, the rupee sign, units like km, and the names Farmess, AGMARKNET, data.gov.in, Open-Meteo, OpenStreetMap, HeiGIT, PIN, GPS, API and CSV unchanged.`,
     `- Translate crop names with the name farmers commonly use; if there is no common name, write the English name in the ${language.script} script.`,
     `- Keep punctuation, ellipses, arrows and emoji. Do not add explanations or quotation marks.`,
+    `- Write ${language.name} only in the ${language.script} script. Never write ${language.name} words in Roman (English) letters, and never answer in any other language.`,
+    `- Do not repeat the English word in brackets after its translation.`,
+    `- Keep every word of meaning. Do not drop qualifiers such as "illustrative", "reported", "estimated", "approximate" or "not verified": they tell the farmer what kind of number it is.`,
+    `- Do not use long dashes. Use a comma, a colon or a full stop instead.`,
     `- A lone word such as "pending", "accepted" or "quintal" is a status or unit shown in a list: translate it as such.`,
     `Return only a JSON array of strings: one translation per input string, same order, same count.`,
   ].join("\n");
@@ -218,10 +310,10 @@ async function translateLanguage(key, language, catalog) {
   const dictionary = loadDictionary(language.code);
   const pending = [
     ...catalog.strings
-      .filter((s) => !usable(s, dictionary.strings[s]))
+      .filter((s) => !usable(s, tidy(s, dictionary.strings[s], language)))
       .map((s) => ({ kind: "strings", source: s })),
     ...catalog.templates
-      .filter((s) => !usable(s, dictionary.templates[s]))
+      .filter((s) => !usable(s, tidy(s, dictionary.templates[s], language)))
       .map((s) => ({ kind: "templates", source: s })),
   ];
   const total = catalog.strings.length + catalog.templates.length;
@@ -252,7 +344,8 @@ async function translateLanguage(key, language, catalog) {
         continue;
       }
       batch.forEach((item, i) => {
-        if (usable(item.source, result[i])) dictionary[item.kind][item.source] = result[i].trim();
+        const value = tidy(item.source, result[i], language);
+        if (usable(item.source, value)) dictionary[item.kind][item.source] = value;
         else failed += 1;
       });
       saveDictionary(language, dictionary, catalog);

@@ -21,12 +21,12 @@ body:
     attributes:
       label: Initial lane
       options:
-        - Mayank — app shell / integration
-        - Prince — auth / database / RLS
-        - Bhavishya — UI / Figma parity
-        - Yash — market data
-        - Rajan — net-return / comparison
-        - Atharv — marketplace / QA
+        - Mayank, app shell / integration
+        - Prince, auth / database / RLS
+        - Bhavishya, UI / Figma parity
+        - Yash, market data
+        - Rajan, net-return / comparison
+        - Atharv, marketplace / QA
     validations:
       required: true
   - type: textarea

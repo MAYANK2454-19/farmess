@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { contactsById } from "@/lib/contacts";
 import { exchangedStars, ratingOrNone, ratingsByListing } from "@/lib/ratings";
 import { parseServiceRequestCancellation } from "@/features/logistics/request-cancellation";
+import type { TripLoad } from "@/features/logistics/shared-trip";
 
 const LISTING_SELECT =
   "id,title,service_type,service_area,destination_area,description,price_paise,rate_basis,capacity_quantity,capacity_unit,available_from,available_until,service_radius_km,crop_suitability,cold_chain_available,verification_state";
@@ -87,6 +88,31 @@ async function handleGET() {
   const { data: contactRows } = await supabase.rpc("service_request_contacts");
   const contacts = contactsById(contactRows, (row) => row.request_id);
   const requests = requestsResult.data ?? [];
+
+  // Shared transport: how full each trip already is (farmers and weight only, no names).
+  const transportIds = [
+    ...new Set([
+      ...(listingsResult.data ?? [])
+        .filter((listing) => listing.service_type === "transport")
+        .map((listing) => listing.id),
+      ...requests.map((request) => request.listing_id),
+    ]),
+  ].slice(0, 200);
+  const loads = transportIds.length
+    ? await supabase.rpc("transport_trip_loads", { p_listing_ids: transportIds })
+    : { data: [], error: null };
+  // Null when the database cannot answer (the function is not installed yet): the page
+  // then simply leaves the shared-trip details out.
+  const tripLoads: TripLoad[] | null = loads.error
+    ? null
+    : (loads.data ?? []).map((row) => ({
+        listingId: row.listing_id,
+        date: row.trip_date,
+        farmers: row.farmers,
+        acceptedFarmers: row.accepted_farmers,
+        requestedKg: Number(row.requested_kg),
+        acceptedKg: Number(row.accepted_kg),
+      }));
   const [providerRatings, stars] = await Promise.all([
     ratingsByListing(supabase, [
       ...(listingsResult.data ?? []).map((listing) => listing.id),
@@ -113,6 +139,7 @@ async function handleGET() {
         my_stars: stars.get(request.id)?.mine ?? null,
         their_stars: stars.get(request.id)?.theirs ?? null,
       })),
+      trip_loads: tripLoads,
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

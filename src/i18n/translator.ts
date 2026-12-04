@@ -19,6 +19,8 @@ export type Translate = (text: string) => string | null;
 
 const MAX_LENGTH = 600;
 const CACHE_LIMIT = 4_000;
+/** The dot the interface puts between two facts: "₹500 · per trip", "Asha · trader". */
+const SEPARATOR = /(\s*·\s*)/;
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -55,7 +57,7 @@ export function createTranslator(dictionary: Dictionary): Translate {
   const templates = compileTemplates(dictionary.templates ?? {});
   const cache = new Map<string, string | null>();
 
-  function core(text: string): string | null {
+  function whole(text: string): string | null {
     const direct = strings[text];
     if (typeof direct === "string" && direct) return direct;
     for (const template of templates) {
@@ -68,6 +70,24 @@ export function createTranslator(dictionary: Dictionary): Translate {
       });
     }
     return null;
+  }
+
+  function core(text: string): string | null {
+    const direct = whole(text);
+    if (direct !== null) return direct;
+    // Facts joined by a dot are translated one by one, and the rest is left as it is:
+    // "₹500 · per trip" has no entry of its own, "per trip" has.
+    const pieces = text.split(SEPARATOR);
+    if (pieces.length < 3) return null;
+    let changed = false;
+    const translated = pieces.map((piece, index) => {
+      if (index % 2 === 1 || !piece) return piece;
+      const result = whole(piece);
+      if (result === null) return piece;
+      changed = true;
+      return result;
+    });
+    return changed ? translated.join("") : null;
   }
 
   return (text) => {

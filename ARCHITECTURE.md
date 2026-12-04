@@ -1,7 +1,7 @@
-# FARMESS — Product, Technical Architecture & Six-Member Build Playbook
+# FARMESS: Product, Technical Architecture & Six-Member Build Playbook
 
 **Team:** CodeFarm · Team 13  
-**Event:** ANANTA 2026 — SANGAM × DevGrowth × Code Club, SMVDU  
+**Event:** ANANTA 2026, SANGAM × DevGrowth × Code Club, SMVDU  
 **Product:** Farmess *(working name; confirm spelling and brand clearance before public launch)*  
 **Tagline:** Know the market. Understand the costs. Decide with confidence.  
 **Document type:** Source of truth for product scope, implementation, GitHub collaboration and AI-assisted development  
@@ -22,7 +22,7 @@ When instructions conflict, use this order:
 
 1. This `ARCHITECTURE.md` for approved product and implementation rules.
 2. The supplied `CodeFarm_Farmess_Round2_UX_Documentation(2).docx` for the Round 2 scope, flows, rubric and design specifications.
-3. The current Farmess Figma source for the visual appearance and interactions of frames that actually exist: [CodeFarm — Farmess Round 2 Figma](https://www.figma.com/design/S0JzUA0lpaApwy8ifPeCZn/CodeFarm---Farmess-%7C-Round-2-UX-Design---Prototype?node-id=0-1).
+3. The current Farmess Figma source for the visual appearance and interactions of frames that actually exist: [CodeFarm: Farmess Round 2 Figma](https://www.figma.com/design/S0JzUA0lpaApwy8ifPeCZn/CodeFarm---Farmess-%7C-Round-2-UX-Design---Prototype?node-id=0-1).
 4. Approved GitHub Issues, pull requests and decisions added by the team after this document.
 
 **Do not pretend that a Figma screen exists if it does not.** Inspect the live Figma file before implementing a screen whose layout is shown there. For routes that are required by the supplied sitemap but do not yet have a Figma frame, follow the design tokens and existing screen conventions in this document, identify the screen as a documented extension, and get the UI owner to review it. If a GPT session cannot access Figma, ask a teammate to export the relevant frame screenshots or provide a screen recording. Do not invent a different dashboard style.
@@ -36,11 +36,11 @@ When instructions conflict, use this order:
 | Figma file | [Open Farmess Figma](https://www.figma.com/design/S0JzUA0lpaApwy8ifPeCZn/CodeFarm---Farmess-%7C-Round-2-UX-Design---Prototype?node-id=0-1) |
 | Supabase project | Create/use the team project; never paste secrets in this document or chat |
 | Deployment target | Choose after checking current free-tier terms and the intended commercial use |
-| Product owner / integration lead | Mayank — Team Lead |
+| Product owner / integration lead | Mayank, Team Lead |
 
 ---
 
-# PART I — PRODUCT DEFINITION
+# PART I: PRODUCT DEFINITION
 
 ## 1. What Farmess is
 
@@ -114,7 +114,7 @@ The supplied UX documentation groups features into P0, P1 and P2. Keep that prio
 
 These personas are **provisional hypotheses**, not evidence of completed interviews. Update them only with anonymised, consented feedback from real participants.
 
-### Farmer — primary user
+### Farmer: primary user
 
 - **Goals:** sell within a limited time; compare feasible options; understand deductions; make an informed decision.
 - **Pain points:** scattered prices, unclear deductions, limited bargaining information, spoilage pressure, transport/storage uncertainty and unreliable connectivity.
@@ -200,7 +200,7 @@ Do not create artificial breadcrumb-like labels such as “the journey”, “ma
 
 ---
 
-# PART II — FRONTEND AND FIGMA PARITY
+# PART II: FRONTEND AND FIGMA PARITY
 
 ## 5. Frontend must follow the actual prototype
 
@@ -219,7 +219,7 @@ At the last known inspection, the file contained an original page and a responsi
 - Desktop Overview, Create Lot, Market Comparison, Buyer Offers, Transport & Storage, Sale Activity
 - Mobile Overview, Create Lot, Compare Options and Buyer Offers
 
-Frame names and IDs can change; inspect the live file before using node IDs. The earlier inspected desktop frames included IDs `2:2`, `2:46`, `2:89`, `2:139`; responsive examples included `6:3`–`6:8` and `6:337`–`6:340`. Treat these as historical lookup hints, not permanent identifiers.
+Frame names and IDs can change; inspect the live file before using node IDs. The earlier inspected desktop frames included IDs `2:2`, `2:46`, `2:89`, `2:139`; responsive examples included `6:3` to `6:8` and `6:337` to `6:340`. Treat these as historical lookup hints, not permanent identifiers.
 
 ### Screen parity procedure
 
@@ -253,15 +253,15 @@ These tokens come from the supplied Round 2 UX documentation and should be imple
 | Hindi typography | Noto Sans Devanagari | Only if Hindi UI is added |
 | Spacing scale | 4 / 8 / 12 / 16 / 24 / 32 px | Consistent layout rhythm |
 | Input radius | 8 px | Form controls |
-| Card radius | 12–16 px | Surfaces and cards |
+| Card radius | 12-16 px | Surfaces and cards |
 
 ### Responsive reference viewports
 
 | Viewport | Behaviour |
 |---|---|
-| Desktop — 1440 px | Persistent sidebar; readable content max-width; comparison cards/tables can use columns; notification entry in header. |
-| Tablet — 768 px | Sidebar collapses or becomes compact; keep labels and hierarchy; cards wrap without horizontal overflow. |
-| Mobile — 390 px | Single-column forms/cards; bottom navigation; comfortable touch targets; data tables become stacked summaries or carefully controlled horizontal scroll; notification access remains visible. |
+| Desktop, 1440 px | Persistent sidebar; readable content max-width; comparison cards/tables can use columns; notification entry in header. |
+| Tablet, 768 px | Sidebar collapses or becomes compact; keep labels and hierarchy; cards wrap without horizontal overflow. |
+| Mobile, 390 px | Single-column forms/cards; bottom navigation; comfortable touch targets; data tables become stacked summaries or carefully controlled horizontal scroll; notification access remains visible. |
 
 ### Component inventory
 
@@ -347,7 +347,7 @@ Create reusable components with the listed variants. Prefer components already p
 
 ---
 
-# PART III — APPLICATION ARCHITECTURE
+# PART III: APPLICATION ARCHITECTURE
 
 ## 8. Recommended technology stack
 
@@ -391,7 +391,7 @@ flowchart TB
     SH[Shared UI: auth, navigation, notification centre, profile]
   end
 
-  subgraph APP[Farmess application — Next.js]
+  subgraph APP[Farmess application - Next.js]
     AUTH[Identity and role access]
     LOTS[Produce lot management]
     MARKET[Market data adapter and validation]
@@ -402,7 +402,7 @@ flowchart TB
     API[Server route handlers / server actions]
   end
 
-  subgraph DATA[Persistence — Supabase Postgres]
+  subgraph DATA[Persistence - Supabase Postgres]
     DB[(Profiles, roles, consent)]
     LOTDB[(Produce lots)]
     PRICES[(Sources and price observations)]
@@ -627,9 +627,9 @@ The supplied Round 2 brief names OGD India / AGMARKNET as candidate mandi source
 
 Useful references:
 
-- [OGD India — Current daily price of various commodities from various markets (Mandi)](https://data.gov.in/resource/current-daily-price-various-commodities-various-markets-mandi)
-- [OGD India — Mandi price catalogue](https://data.gov.in/catalog/current-daily-price-various-commodities-various-markets-mandi)
-- [OGD India — Variety-wise daily market prices](https://data.gov.in/resource/variety-wise-daily-market-prices-data-commodity)
+- [OGD India: Current daily price of various commodities from various markets (Mandi)](https://data.gov.in/resource/current-daily-price-various-commodities-various-markets-mandi)
+- [OGD India: Mandi price catalogue](https://data.gov.in/catalog/current-daily-price-various-commodities-various-markets-mandi)
+- [OGD India: Variety-wise daily market prices](https://data.gov.in/resource/variety-wise-daily-market-prices-data-commodity)
 - [AGMARKNET](https://agmarknet.gov.in/)
 - [e-NAM](https://www.enam.gov.in/)
 - [National Horticulture Board](https://www.nhb.gov.in/csrIndex.aspx)
@@ -750,7 +750,7 @@ Start with clear filters/rules. A lot and a requirement may match when supported
 - permitted location/area;
 - required date and lot availability/sell-by window.
 
-Store/display match reasons. Missing fields produce “cannot determine” or partial match—not an invented percentage score. Do not call this AI.
+Store/display match reasons. Missing fields produce “cannot determine” or partial match, not an invented percentage score. Do not call this AI.
 
 ### Buyer offer lifecycle
 
@@ -795,7 +795,7 @@ Possible event types include offer accepted, agreed terms recorded, dispatch, we
 
 ---
 
-## 16. Notifications — required product capability
+## 16. Notifications: required product capability
 
 Notifications are a real product feature, not a decorative bell or client-only mock.
 
@@ -835,7 +835,7 @@ Notifications are a real product feature, not a decorative bell or client-only m
 
 ---
 
-# PART IV — API, ERRORS, TESTING AND SHIPPING
+# PART IV: API, ERRORS, TESTING AND SHIPPING
 
 ## 17. API and server boundaries
 
@@ -890,7 +890,7 @@ This is a proposed contract; align exact routes with the repository and keep the
 
 ## 19. Testing and acceptance criteria
 
-### Unit tests — required
+### Unit tests: required
 
 - Net-return arithmetic and every deduction.
 - Quantity/unit conversion (including invalid or unsupported conversion).
@@ -901,7 +901,7 @@ This is a proposed contract; align exact routes with the repository and keep the
 - Market source record mapping, date parsing, unit validation and malformed records.
 - Notification dedupe key and recipient/event mapping.
 
-### Database and security tests — required
+### Database and security tests: required
 
 - Each table has RLS enabled and documented grants/policies.
 - Farmer A cannot read/update Farmer B's private lot.
@@ -944,7 +944,7 @@ This is a proposed contract; align exact routes with the repository and keep the
 
 ---
 
-# PART V — GITHUB COLLABORATION FOR SIX MEMBERS
+# PART V: GITHUB COLLABORATION FOR SIX MEMBERS
 
 ## 20. Six contributors, one product
 
@@ -952,12 +952,12 @@ The original UX documentation assigns these role backgrounds. The build phase us
 
 | Member | Starting ownership / first feature lane | Cross-contribution expectation |
 |---|---|---|
-| **Mayank — Team Lead** | Product integration, app shell, route coordination and end-to-end farmer journey. | Make code contributions to data/API or tests; coordinate merges and ensure all modules fit one product. |
-| **Prince Kumar — Backend & Platform** | Authentication, database schema, RLS, migrations and security foundations. | Contribute to UI integration, role-aware flows and test automation. |
-| **Bhavishya Jain — UI/UX & Frontend** | Figma parity, design tokens, reusable UI, responsive layouts and screen implementation. | Connect real server data, help validate forms/auth and add component/E2E tests. |
-| **Yash — Backend & Data** | Market-data source validation, provider adapter, unit/provenance/freshness pipeline. | Implement relevant market UI states, schema tests and data/permission reviews. |
-| **Rajan Kumar — Data & Recommendation** | Net-return calculator, unit conversions, comparison logic and explanation. | Build comparison/breakdown UI and contribute to buyer matching or tests. |
-| **Atharv Singh — Marketplace & QA** | Buyer requirements/offers, logistics, sale activity, notifications and E2E QA. | Implement backend state transitions, screens and privacy/security tests. |
+| **Mayank, Team Lead** | Product integration, app shell, route coordination and end-to-end farmer journey. | Make code contributions to data/API or tests; coordinate merges and ensure all modules fit one product. |
+| **Prince Kumar, Backend & Platform** | Authentication, database schema, RLS, migrations and security foundations. | Contribute to UI integration, role-aware flows and test automation. |
+| **Bhavishya Jain, UI/UX & Frontend** | Figma parity, design tokens, reusable UI, responsive layouts and screen implementation. | Connect real server data, help validate forms/auth and add component/E2E tests. |
+| **Yash, Backend & Data** | Market-data source validation, provider adapter, unit/provenance/freshness pipeline. | Implement relevant market UI states, schema tests and data/permission reviews. |
+| **Rajan Kumar, Data & Recommendation** | Net-return calculator, unit conversions, comparison logic and explanation. | Build comparison/breakdown UI and contribute to buyer matching or tests. |
+| **Atharv Singh, Marketplace & QA** | Buyer requirements/offers, logistics, sale activity, notifications and E2E QA. | Implement backend state transitions, screens and privacy/security tests. |
 
 ### Contribution rule
 
@@ -1065,7 +1065,7 @@ Only add keys actually used by the repository. Keep `.env.local` ignored. `SUPAB
 
 Build vertical slices that work end-to-end rather than disconnected mock screens.
 
-### Phase 0 — Repository and team foundation
+### Phase 0: Repository and team foundation
 
 - Inspect existing repository and preserve useful code.
 - Add/confirm `ARCHITECTURE.md`, README, contribution rules, `.env.example`, formatter, lint, typecheck, tests and CI.
@@ -1074,7 +1074,7 @@ Build vertical slices that work end-to-end rather than disconnected mock screens
 
 **Exit evidence:** clean install; one successful CI run; app boots locally; branch/PR flow understood by all six.
 
-### Phase 1 — App shell, auth and persistence
+### Phase 1: App shell, auth and persistence
 
 - Responsive app shell and role-specific navigation.
 - Sign-up/sign-in/sign-out/password recovery.
@@ -1084,7 +1084,7 @@ Build vertical slices that work end-to-end rather than disconnected mock screens
 
 **Exit evidence:** farmer, buyer and provider users can authenticate and see only their permitted workspace; unauthorised reads fail.
 
-### Phase 2 — Farmer P0 decision journey
+### Phase 2: Farmer P0 decision journey
 
 - Create/review/save produce lot.
 - Market price explorer and history using validated source data or clearly labelled demo fallback.
@@ -1094,7 +1094,7 @@ Build vertical slices that work end-to-end rather than disconnected mock screens
 
 **Exit evidence:** a farmer can create a lot, inspect a dated price, compare compatible options and inspect every deduction; incomplete data is handled honestly.
 
-### Phase 3 — Buyer marketplace P1
+### Phase 3: Buyer marketplace P1
 
 - Buyer requirement form and dashboard.
 - Deterministic matching and lot detail access rules.
@@ -1103,7 +1103,7 @@ Build vertical slices that work end-to-end rather than disconnected mock screens
 
 **Exit evidence:** a buyer can publish a requirement and submit an offer; only the lot owner can respond; expired offer cannot be accepted.
 
-### Phase 4 — Logistics P1
+### Phase 4: Logistics P1
 
 - Provider listing management.
 - Transport and storage directories/details.
@@ -1112,7 +1112,7 @@ Build vertical slices that work end-to-end rather than disconnected mock screens
 
 **Exit evidence:** farmer request reaches the appropriate provider; provider response appears to the farmer; no request is called a booking before confirmation.
 
-### Phase 5 — Activity and notification completion
+### Phase 5: Activity and notification completion
 
 - Sale/activity timeline and trade events.
 - Persistent in-app notifications and recipient scoping.
@@ -1121,7 +1121,7 @@ Build vertical slices that work end-to-end rather than disconnected mock screens
 
 **Exit evidence:** relevant real state changes create one notification for the correct recipient(s); notification privacy tests pass.
 
-### Phase 6 — Product QA and release candidate
+### Phase 6: Product QA and release candidate
 
 - Responsive and visual comparison with Figma.
 - Accessibility and security review.
@@ -1134,7 +1134,7 @@ Build vertical slices that work end-to-end rather than disconnected mock screens
 
 ---
 
-# PART VI — SIX GPT HANDOFF PROMPTS
+# PART VI: SIX GPT HANDOFF PROMPTS
 
 ## 23. How to use the prompts
 
@@ -1149,7 +1149,7 @@ Each member should:
 
 All six prompts deliberately require cross-functional participation. The member's role is a first ownership area, not a restriction on what they may learn or implement.
 
-### Prompt 1 — Mayank (Team Lead / Product Integration)
+### Prompt 1: Mayank (Team Lead / Product Integration)
 
 ```text
 You are my engineering collaborator for Farmess, CodeFarm Team 13, ANANTA 2026.
@@ -1188,7 +1188,7 @@ COLLABORATION RULES:
 Start by inspecting the repository and giving me the concrete gap report plus the single best first implementation issue. Then proceed with that scoped issue if repository access and permissions allow it.
 ```
 
-### Prompt 2 — Prince Kumar (Backend & Platform / Auth, Database, Security)
+### Prompt 2: Prince Kumar (Backend & Platform / Auth, Database, Security)
 
 ```text
 You are my engineering collaborator for Farmess, CodeFarm Team 13, ANANTA 2026.
@@ -1227,7 +1227,7 @@ Use a dedicated issue and feature branch; do not push to main. Coordinate migrat
 Start with a repository/Supabase security audit. Then propose and implement the single highest-priority auth/database foundation issue in a small PR. Report exact migrations, policies, test results and any unverified assumptions.
 ```
 
-### Prompt 3 — Bhavishya Jain (UI/UX & Frontend / Figma-to-Code)
+### Prompt 3: Bhavishya Jain (UI/UX & Frontend / Figma-to-Code)
 
 ```text
 You are my engineering collaborator for Farmess, CodeFarm Team 13, ANANTA 2026.
@@ -1245,7 +1245,7 @@ I must also contribute meaningful API/data wiring and testing. Connect UI to rea
 
 VISUAL RULES:
 - Use the exact tokens and responsive reference widths in ARCHITECTURE.md.
-- Inspect Figma frames and screenshots before implementing a matching route. Match structure, spacing, typography, navigation, fields and states—not only colours.
+- Inspect Figma frames and screenshots before implementing a matching route. Match structure, spacing, typography, navigation, fields and states, not only colours.
 - Known prototype screens include Farmer Overview, Create Lot, Market Comparison, Buyer Offers and Transport/Storage, plus the responsive desktop/mobile frames. Re-check live frame names/IDs.
 - Required documented routes that lack frames should use the same design language and be identified as new specification-derived screens.
 - Keep navigation labels plain: Overview, My Produce, Market Prices, Compare Markets, Buyer Offers, Transport & Storage, Sale Activity, Notifications, Profile.
@@ -1257,7 +1257,7 @@ IMPLEMENTATION PRIORITIES:
 1. Audit current components and app structure; reuse good code.
 2. Define/confirm CSS variables and shared components (button, input, select, card types, status, table, feedback panel, sidebar/header/mobile nav, notification item).
 3. Implement the Farmer application shell and P0 screens: overview, lots, create/review, market explorer/history, comparison and net-return breakdown.
-4. Implement buyer/provider/shared pages in collaboration with their owners; do not invent backend contracts—agree TypeScript interfaces first.
+4. Implement buyer/provider/shared pages in collaboration with their owners; do not invent backend contracts; agree TypeScript interfaces first.
 5. Keep responsive behaviour deliberate at 1440, 768 and 390 px.
 6. Capture browser screenshots at the same dimensions as Figma; note visual mismatches and fix before PR.
 7. Add meaningful component tests and a Playwright smoke test for a full route path.
@@ -1268,7 +1268,7 @@ One focused issue and branch at a time. Do not change `package.json`, global sty
 Start by inspecting the current app and Figma access. Give me a screen-parity gap report, then propose and implement the first scoped UI issue in a PR/patch. If the Figma link cannot be inspected in this GPT session, ask for frame exports rather than guessing.
 ```
 
-### Prompt 4 — Yash (Backend & Data / Market Source Integration)
+### Prompt 4: Yash (Backend & Data / Market Source Integration)
 
 ```text
 You are my engineering collaborator for Farmess, CodeFarm Team 13, ANANTA 2026.
@@ -1309,7 +1309,7 @@ Create one issue/branch; coordinate database migrations with Prince; do not over
 Start with a source-and-repository audit. Then implement the smallest source-validation/provider-adapter issue. Report exact source evidence, files changed, tests, limitations and what must remain labelled demo/unavailable.
 ```
 
-### Prompt 5 — Rajan Kumar (Data & Recommendation / Calculation and Comparison)
+### Prompt 5: Rajan Kumar (Data & Recommendation / Calculation and Comparison)
 
 ```text
 You are my engineering collaborator for Farmess, CodeFarm Team 13, ANANTA 2026.
@@ -1351,7 +1351,7 @@ One focused issue/branch. Coordinate shared types and migrations before editing.
 Start by auditing the existing code and then implement the pure calculator plus its tests as the first scoped vertical slice. After that connect it to the comparison UI in a follow-up PR.
 ```
 
-### Prompt 6 — Atharv Singh (Marketplace & QA / Buyer, Logistics, Activity, Notifications)
+### Prompt 6: Atharv Singh (Marketplace & QA / Buyer, Logistics, Activity, Notifications)
 
 ```text
 You are my engineering collaborator for Farmess, CodeFarm Team 13, ANANTA 2026.
@@ -1393,7 +1393,7 @@ Start with a repository and API contract audit. Then propose the first buyer-off
 
 ---
 
-# PART VII — REFERENCE AND CHANGE CONTROL
+# PART VII: REFERENCE AND CHANGE CONTROL
 
 ## 24. Product evidence and demo-data policy
 
@@ -1482,4 +1482,4 @@ Check these official references at implementation time because frameworks, APIs,
 - [ ] Each member has a meaningful frontend, backend/data and testing/documentation contribution.
 - [ ] README, known limitations, deployment terms and demo script are current.
 
-**The goal is one integrated Farmess product built by six contributors—not six separate GPT-generated projects.**
+**The goal is one integrated Farmess product built by six contributors, not six separate GPT-generated projects.**

@@ -562,7 +562,7 @@ export function OperatorServiceManager() {
                       : `${listing.capacity_quantity} ${listing.capacity_unit ?? ""}`}
                     {" · "}
                     Availability: {listing.available_from ?? "not set"}
-                    {" – "}
+                    {" - "}
                     {listing.available_until ?? "not set"}
                   </span>
                 </div>

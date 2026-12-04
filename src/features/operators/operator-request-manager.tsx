@@ -6,6 +6,17 @@ import { ContactCard, type CounterpartyContact } from "@/features/contacts/conta
 import { RateForm } from "@/features/ratings/rate-form";
 import { RatingBadge } from "@/features/ratings/rating-badge";
 import type { RatingSummary } from "@/features/ratings/rating";
+import { groupTrips, toKg, tripPriceParts, type Trip } from "@/features/logistics/shared-trip";
+
+const rupees = (paise: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(paise / 100);
+
+/** Weights are said in quintal, the unit mandis and farmers use. */
+const quintals = (kg: number) => String(Math.round(kg) / 100);
 
 type RequestRow = Pick<
   Database["public"]["Tables"]["service_requests"]["Row"],
@@ -22,7 +33,13 @@ type RequestRow = Pick<
 > & {
   listing: Pick<
     Database["public"]["Tables"]["service_listings"]["Row"],
-    "id" | "title" | "service_type"
+    | "id"
+    | "title"
+    | "service_type"
+    | "price_paise"
+    | "rate_basis"
+    | "capacity_quantity"
+    | "capacity_unit"
   > | null;
   contact?: CounterpartyContact | null;
   requester_rating?: RatingSummary | null;
@@ -54,6 +71,71 @@ function dateTimeLabel(value: string) {
         hour: "2-digit",
         minute: "2-digit",
       }).format(date);
+}
+
+/**
+ * One shared trip: several farmers on the same vehicle on the same date. Shows
+ * how full the vehicle would be and each farmer's part of a whole-trip price.
+ */
+function SharedTrip({ trip }: { trip: Trip<RequestRow> }) {
+  const listing = trip.requests[0].listing;
+  if (!listing) return null;
+  const capacityKg = toKg(listing.capacity_quantity, listing.capacity_unit);
+  const parts = tripPriceParts(trip, listing);
+  const overKg = capacityKg === null ? 0 : trip.requestedKg - capacityKg;
+  return (
+    <article className="operator-trip">
+      <div className="operator-trip-head">
+        <strong>{listing.title}</strong>
+        <span>{`${dateLabel(trip.date)} · ${trip.requests.length} farmers · ${quintals(trip.requestedKg)} quintal asked · ${quintals(trip.acceptedKg)} quintal accepted`}</span>
+      </div>
+      {capacityKg === null ? (
+        <p>This listing states no capacity, so Farmess cannot say whether everything fits.</p>
+      ) : overKg > 0 ? (
+        <p className="over">{`The vehicle is listed for ${quintals(capacityKg)} quintal. Accepting everyone would overload it by ${quintals(overKg)} quintal, so accept only what fits.`}</p>
+      ) : (
+        <p>{`The vehicle is listed for ${quintals(capacityKg)} quintal. If you accept everyone, ${quintals(-overKg)} quintal would still be free.`}</p>
+      )}
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Farmer</th>
+            <th scope="col">Load</th>
+            <th scope="col">Part of the trip price</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {trip.requests.map((request, index) => {
+            const kg = toKg(request.requested_quantity, request.unit);
+            const part = parts.get(request.id);
+            return (
+              <tr key={request.id}>
+                <td>
+                  {request.contact?.name ? (
+                    <span data-no-translate>{request.contact.name}</span>
+                  ) : (
+                    `Farmer ${index + 1}`
+                  )}
+                </td>
+                <td>{kg === null ? "Not stated" : `${quintals(kg)} quintal`}</td>
+                <td>{part === undefined ? "-" : rupees(part)}</td>
+                <td>{request.status}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {parts.size === 0 ? (
+        <p>
+          This listing has no single price for the trip, so each farmer pays for their own load at
+          your listed rate.
+        </p>
+      ) : (
+        <p>{`The ${rupees(listing.price_paise ?? 0)} trip price is split by weight among the farmers who stated a quantity.`}</p>
+      )}
+    </article>
+  );
 }
 
 export function OperatorRequestManager() {
@@ -195,6 +277,11 @@ export function OperatorRequestManager() {
     }
   }
 
+  // Two or more open requests for one transport listing on one date make a shared trip.
+  const sharedTrips = groupTrips(
+    requests.filter((request) => request.listing?.service_type === "transport"),
+  ).filter((trip) => trip.requests.length >= 2);
+
   return (
     <section className="panel" aria-labelledby="incoming-requests-heading">
       <div className="panel-header">
@@ -212,6 +299,17 @@ export function OperatorRequestManager() {
         <p className="form-alert service-alert" role="alert">
           {error}
         </p>
+      ) : null}
+
+      {sharedTrips.length > 0 ? (
+        <div className="operator-trips" aria-label="Shared trips">
+          <p className="form-help">
+            {`Shared trips: ${sharedTrips.length}. Farmers who asked for the same vehicle on the same date travel together and split the cost. Accept or decline each request in the list below.`}
+          </p>
+          {sharedTrips.map((trip) => (
+            <SharedTrip key={`${trip.listingId}|${trip.date}`} trip={trip} />
+          ))}
+        </div>
       ) : null}
 
       {loading ? (

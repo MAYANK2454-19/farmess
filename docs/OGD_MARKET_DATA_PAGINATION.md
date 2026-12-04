@@ -4,7 +4,7 @@ The server-side OGD India / AGMARKNET adapter now reads a bounded result set acr
 
 ## Request behaviour
 
-- The public market-data filter limit remains bounded to 1–500 records.
+- The public market-data filter limit remains bounded to 1-500 records.
 - Each upstream page requests at most 100 records.
 - The adapter increments the OGD `offset` by the number of records already collected.
 - Existing commodity, state, district and market filters are carried unchanged to every page.

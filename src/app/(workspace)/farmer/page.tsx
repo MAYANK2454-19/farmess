@@ -56,8 +56,8 @@ function sellByLabel(value: string, status: string) {
   if (days === null) return { text: `Sell by ${value}`, tone: "neutral" };
   if (days < 0) return { text: `Sell-by passed ${formatDate(value)}`, tone: "danger" };
   if (days === 0) return { text: "Sell by today", tone: "danger" };
-  if (days <= 3)
-    return { text: `Sell within ${days} day${days === 1 ? "" : "s"}`, tone: "warning" };
+  if (days === 1) return { text: "Sell within 1 day", tone: "warning" };
+  if (days <= 3) return { text: `Sell within ${days} days`, tone: "warning" };
   return { text: `Sell by ${formatDate(value)}`, tone: "neutral" };
 }
 
@@ -157,17 +157,17 @@ export default async function FarmerOverviewPage() {
   const stats: { label: string; value: string; hint: string; tone?: "warning" }[] = [
     {
       label: "Open produce lots",
-      value: error ? "—" : String(openLots.length),
+      value: error ? "-" : String(openLots.length),
       hint: "Draft or published, not yet sold",
     },
     {
       label: "Visible to buyers",
-      value: error ? "—" : String(publishedCount),
+      value: error ? "-" : String(publishedCount),
       hint: "Published lots buyers can make offers on",
     },
     {
       label: "Sell within 3 days",
-      value: error ? "—" : String(urgentCount),
+      value: error ? "-" : String(urgentCount),
       hint: urgentCount > 0 ? "Check prices and offers today" : "No lots near their sell-by date",
       tone: urgentCount > 0 ? "warning" : undefined,
     },
@@ -180,7 +180,7 @@ export default async function FarmerOverviewPage() {
           <p className="eyebrow">{greeting()}</p>
           <h1 id="overview-title">Welcome back, {firstName}</h1>
           <p className="page-subtitle">
-            Know the market, understand the costs and decide with confidence — every price shows its
+            Know the market, understand the costs and decide with confidence. Every price shows its
             source and date.
           </p>
         </div>

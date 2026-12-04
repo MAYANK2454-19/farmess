@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MarketForecastPanel } from "@/features/market-data/market-forecast-panel";
 import { COMMODITY_NAMES } from "@/lib/market-data/commodities";
@@ -54,10 +55,13 @@ function formatTimestamp(value: string): string {
 
 /**
  * Mandi price search with trend and forecasts, shared by the farmer and buyer
- * workspaces. Opening it without filters starts from the area saved in the
- * person's profile, so they only have to type the crop.
+ * workspaces and by the public price page. For a member, opening it without
+ * filters starts from the area saved in their profile, so they only have to
+ * type the crop. A visitor (no account) sees the same reported prices; what
+ * needs an account is said on the page.
  */
-export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer" }) {
+export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer" | "visitor" }) {
+  const visitor = audience === "visitor";
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<Filters>(EMPTY_FILTERS);
   const [result, setResult] = useState<MarketDataResult | null>(null);
@@ -129,7 +133,8 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
     let active = true;
     const initial = parseMarketSearchState(window.location.search).filters;
     const blank = !initial.commodity && !initial.state && !initial.district && !initial.market;
-    if (!blank) {
+    // A visitor has no profile to start from.
+    if (!blank || visitor) {
       restoreSearchState();
     } else {
       // No filters in the link: start from the area saved in the profile.
@@ -160,7 +165,7 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
       active = false;
       window.removeEventListener("popstate", restoreSearchState);
     };
-  }, [loadPrices]);
+  }, [loadPrices, visitor]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -247,7 +252,9 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
           <p className="page-subtitle">
             {audience === "buyer"
               ? "See what mandis are reporting for the crops you buy, how prices have moved and where they may go next."
-              : "See what mandis near you are paying, how prices have moved and where they may go next."}
+              : visitor
+                ? "Compare what mandis are reporting for a crop, how prices have moved and where they may go next. No account is needed."
+                : "See what mandis near you are paying, how prices have moved and where they may go next."}
           </p>
         </div>
         <div className={styles.headingActions}>
@@ -289,10 +296,25 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
       <div className="preview-banner" role="note">
         <span className="banner-dot" aria-hidden="true" />
         <span>
-          <strong>Daily reported observations</strong> — these are not live quotes or guaranteed
+          <strong>Daily reported observations:</strong> these are not live quotes or guaranteed
           selling prices.
         </span>
       </div>
+
+      {visitor ? (
+        <div className={`panel ${styles.memberNote}`} role="note">
+          <div>
+            <strong>Selling, buying or moving produce?</strong>
+            <p>
+              Comparing prices is open to everyone. To list a produce lot, make or answer an offer,
+              or request transport or storage, sign in with a free account.
+            </p>
+          </div>
+          <Link href="/login" className="button button-primary">
+            Sign in or create an account
+          </Link>
+        </div>
+      ) : null}
 
       <section className={`panel ${styles.filterPanel}`} aria-labelledby="filter-heading">
         <div className="panel-header">
@@ -301,8 +323,9 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
               Find market observations
             </h2>
             <p className="panel-caption">
-              Type a crop and choose your area. Farmess fetches today&apos;s reports and the past
-              year of prices for it automatically; nobody has to import anything.
+              {visitor
+                ? "Type a crop and choose an area to see what mandis reported today. The trend below uses the prices Farmess has already saved for that crop and area."
+                : "Type a crop and choose your area. Farmess fetches today's reports and the past year of prices for it automatically; nobody has to import anything."}
               {fromProfile ? " Your area was filled in from your profile." : ""}
             </p>
           </div>
@@ -451,7 +474,9 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
             <p>
               {loading
                 ? "Checking the selected data source…"
-                : `${filteredRecords.length} of ${records.length} reported record${records.length === 1 ? "" : "s"} shown`}
+                : records.length === 1
+                  ? `${filteredRecords.length} of 1 reported record shown`
+                  : `${filteredRecords.length} of ${records.length} reported records shown`}
             </p>
           </div>
           {result && <span className={styles.sourceTag}>{result.sourceName}</span>}
@@ -524,6 +549,7 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
             market={appliedFilters.market}
             state={appliedFilters.state}
             district={appliedFilters.district}
+            signedIn={!visitor}
           />
         )}
 
@@ -608,7 +634,7 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
                         Observed: <strong>{formatDate(record.observationDate)}</strong>
                       </span>
                       <span>
-                        Unit: <strong>{record.priceUnit}</strong>
+                        Unit: <strong>₹ per quintal</strong>
                       </span>
                       <span>
                         Retrieved: <strong>{formatTimestamp(record.retrievedAt)}</strong>

@@ -1368,6 +1368,17 @@ export type Database = {
           shared_because: string | null;
         }[];
       };
+      transport_trip_loads: {
+        Args: { p_listing_ids: string[] };
+        Returns: {
+          listing_id: string;
+          trip_date: string;
+          farmers: number;
+          accepted_farmers: number;
+          requested_kg: number;
+          accepted_kg: number;
+        }[];
+      };
       complete_service_request: {
         Args: { p_request_id: string };
         Returns: { id: string; status: string; updated_at: string }[];

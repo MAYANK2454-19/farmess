@@ -1,4 +1,4 @@
-# Market source verification — OGD India / AGMARKNET
+# Market source verification: OGD India / AGMARKNET
 
 **Owner:** Yash (FARMESS-04)  
 **Checked:** 22 November 2026  
@@ -14,7 +14,7 @@
 - Candidate API route: `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070`.
 - Documented granularity: daily, not real-time.
 - Catalogue description: wholesale minimum, maximum and modal prices on a daily basis.
-- Government Open Data License — India: the resource catalogue is released under NDSAP; confirm the current resource-level licence/attribution text before external redistribution. Attribute OGD India, DMI and AGMARKNET and link to the source resource.
+- Government Open Data License - India: the resource catalogue is released under NDSAP; confirm the current resource-level licence/attribution text before external redistribution. Attribute OGD India, DMI and AGMARKNET and link to the source resource.
 
 ## Fields and units
 
@@ -30,7 +30,7 @@ The commonly published source price basis is INR per quintal. The adapter preser
 ## Access, terms and refresh
 
 - Access method: server-side OGD API request with an API key in the `api-key` query parameter; no key is committed to the repository.
-- Bounded pagination: each Farmess request retrieves at most 500 records and supports the OGD `offset` parameter (0–100000) so historical pages can be imported incrementally without a long-running multi-page request.
+- Bounded pagination: each Farmess request retrieves at most 500 records and supports the OGD `offset` parameter (0-100000) so historical pages can be imported incrementally without a long-running multi-page request.
 - Required environment variable: `DATA_GOV_IN_API_KEY`.
 - Browser calls to the third-party API are prohibited; the app route proxies the request server-side.
 - Daily granularity means an observation is reported for a market/date, not a guaranteed current price. The API route labels records older than 48 hours as stale; it does not call daily observations live.

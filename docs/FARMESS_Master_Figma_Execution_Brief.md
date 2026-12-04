@@ -1,12 +1,12 @@
-# FARMESS — Master Figma, Prototype, Workflows & Product Documentation Brief
+# FARMESS: Master Figma, Prototype, Workflows & Product Documentation Brief
 
 **Purpose:** Give this file to a teammate and ask their GPT to execute the complete Farmess design and documentation work in one connected Figma file.  
 **Project:** Farmess  
 **Competition / context:** Sangam × ANANTA 2026  
-**Team:** Team 13 — CodeFarm  
+**Team:** Team 13, CodeFarm  
 **Product owner / team lead:** Mayank  
 **Document status:** Consolidated execution specification based on the team's agreed product and UX decisions.  
-**Existing Figma file:** [Farmess — existing Figma file](https://www.figma.com/design/S0JzUA0lpaApwy8ifPeCZn?node-id=6-3)  
+**Existing Figma file:** [Farmess: existing Figma file](https://www.figma.com/design/S0JzUA0lpaApwy8ifPeCZn?node-id=6-3)  
 **Figma file key:** `S0JzUA0lpaApwy8ifPeCZn`
 
 ---
@@ -223,22 +223,22 @@ The navigation can be adapted for a narrow mobile screen, but the same destinati
 
 ---
 
-# 5. Figma file organisation — all work in one file
+# 5. Figma file organisation: all work in one file
 
 Use the existing Figma file. Create or rename pages to the following order. Keep pages focused and clearly named. All diagrams and documentation must be in this same file, not in separate files.
 
 | Page | Page name | Required contents |
 |---|---|---|
-| 00 | `00 — Product Overview` | Product purpose, problem, users, MVP scope, non-goals, key principles, feature map, glossary |
-| 01 | `01 — System Architecture` | Context diagram, application architecture, services, data stores, external data sources, trust boundaries, implementation notes |
-| 02 | `02 — Data Flow Diagrams` | DFD Level 0 and DFD Level 1 with numbered processes, data stores, external entities, labelled flows and legend |
-| 03 | `03 — Product Workflows` | Farmer journey, buyer journey, logistics-provider journey, exception paths and handoffs |
-| 04 | `04 — Notifications` | Notification centre desktop/mobile, event catalogue, recipient rules, event/data flow, read/unread states, notification data structure |
-| 05 | `05 — Data & Permissions` | ER/data model, field definitions, state/status definitions, permission matrix, privacy and security rules |
-| 06 | `06 — Website Prototype` | Complete desktop website prototype for the agreed farmer, buyer, and provider journeys; interactive links and screen states |
-| 07 | `07 — Responsive Design` | Mobile equivalents for primary journeys, responsive navigation and key state behaviour |
-| 08 | `08 — Testing & Acceptance` | Test scenarios, acceptance criteria, edge cases, usability checks, implementation checklist and known limitations |
-| 09 | `09 — Components & Design System` | Colours, typography, spacing, buttons, inputs, tables, status treatments, navigation, cards, notification components |
+| 00 | `00 - Product Overview` | Product purpose, problem, users, MVP scope, non-goals, key principles, feature map, glossary |
+| 01 | `01 - System Architecture` | Context diagram, application architecture, services, data stores, external data sources, trust boundaries, implementation notes |
+| 02 | `02 - Data Flow Diagrams` | DFD Level 0 and DFD Level 1 with numbered processes, data stores, external entities, labelled flows and legend |
+| 03 | `03 - Product Workflows` | Farmer journey, buyer journey, logistics-provider journey, exception paths and handoffs |
+| 04 | `04 - Notifications` | Notification centre desktop/mobile, event catalogue, recipient rules, event/data flow, read/unread states, notification data structure |
+| 05 | `05 - Data & Permissions` | ER/data model, field definitions, state/status definitions, permission matrix, privacy and security rules |
+| 06 | `06 - Website Prototype` | Complete desktop website prototype for the agreed farmer, buyer, and provider journeys; interactive links and screen states |
+| 07 | `07 - Responsive Design` | Mobile equivalents for primary journeys, responsive navigation and key state behaviour |
+| 08 | `08 - Testing & Acceptance` | Test scenarios, acceptance criteria, edge cases, usability checks, implementation checklist and known limitations |
+| 09 | `09 - Components & Design System` | Colours, typography, spacing, buttons, inputs, tables, status treatments, navigation, cards, notification components |
 
 If these pages already exist under slightly different names, update them rather than creating duplicate page sets. Put documentation in structured frames with headings and readable typography. Use consistent frame naming.
 
@@ -311,7 +311,7 @@ Existing prototype content may be reused, but add missing screens and repair any
 
 ## 7.1 Farmer desktop screens
 
-### F-D01 — Overview
+### F-D01: Overview
 
 - Welcome heading and a short, useful explanation of the farmer's workspace.
 - Summary of the farmer's own active produce lots, pending offers, and open service requests. Use clearly labelled demo values if real data is unavailable.
@@ -320,7 +320,7 @@ Existing prototype content may be reused, but add missing screens and repair any
 - Clear access to Market Prices, Compare Markets, Buyer Offers, Transport & Storage, and Sale Activity.
 - Header notification bell with unread count when unread notifications exist.
 
-### F-D02 — My Produce
+### F-D02: My Produce
 
 - List/table of the farmer's own lots.
 - Columns or fields: lot/commodity, quantity and unit, created/harvest date, status, latest activity, action.
@@ -328,7 +328,7 @@ Existing prototype content may be reused, but add missing screens and repair any
 - Empty state with `Add produce lot` action.
 - Loading, error, and no-results states documented.
 
-### F-D03 — Add Produce Lot
+### F-D03: Add Produce Lot
 
 Use a simple form with clear labels and units. Include, at minimum:
 
@@ -342,7 +342,7 @@ Use a simple form with clear labels and units. Include, at minimum:
 - Field validation and helper text.
 - Save draft / continue action only if the underlying product scope includes draft persistence; otherwise do not imply persistence.
 
-### F-D04 — Review Lot
+### F-D04: Review Lot
 
 - Read-only summary of all entered fields before submission.
 - Edit action to return to the form.
@@ -351,7 +351,7 @@ Use a simple form with clear labels and units. Include, at minimum:
 - Submission success state with next steps.
 - Error state if submission fails.
 
-### F-D05 — Market Prices
+### F-D05: Market Prices
 
 - Market observations for the selected commodity and relevant region.
 - Price, unit, market, observation date, source, and freshness.
@@ -359,7 +359,7 @@ Use a simple form with clear labels and units. Include, at minimum:
 - Clear data-source attribution and no claim of real-time freshness unless confirmed.
 - Empty/unavailable state when there is no valid observation.
 
-### F-D06 — Compare Markets
+### F-D06: Compare Markets
 
 - Compare options for the farmer's selected lot.
 - Use the same quantity/unit basis for every option.
@@ -369,7 +369,7 @@ Use a simple form with clear labels and units. Include, at minimum:
 - Action to explore transport/storage where appropriate.
 - No unsupported “best market” claim. Explain whether comparison is based on price only or net estimate.
 
-### F-D07 — Net-return Breakdown
+### F-D07: Net-return Breakdown
 
 Show the calculation explicitly:
 
@@ -381,7 +381,7 @@ Show the calculation explicitly:
 - Avoid double-counting spoilage/quality loss.
 - Show a clear note that the result is an estimate and not a guaranteed sale amount or profit.
 
-### F-D08 — Buyer Offers
+### F-D08: Buyer Offers
 
 - Offers associated with the farmer's own lot(s).
 - Buyer/organisation label only to the extent allowed by privacy and product rules.
@@ -389,7 +389,7 @@ Show the calculation explicitly:
 - Clear actions: review offer, accept, reject, or request clarification only if those actions are in the approved business flow.
 - Offer status definitions must be documented.
 
-### F-D09 — Offer Details
+### F-D09: Offer Details
 
 - Full permitted offer details.
 - Related lot summary.
@@ -397,7 +397,7 @@ Show the calculation explicitly:
 - Explicit decision actions and confirmation state.
 - Do not expose private information beyond the applicable stage.
 
-### F-D10 — Transport & Storage
+### F-D10: Transport & Storage
 
 - Separate transport and storage options or clearly distinguish service type.
 - Service area, capacity, price basis, availability window, constraints, and provider details subject to privacy policy.
@@ -405,7 +405,7 @@ Show the calculation explicitly:
 - Action to request a service.
 - Do not present a request as a booking.
 
-### F-D11 — Service Request / Logistics Details
+### F-D11: Service Request / Logistics Details
 
 - Selected service and farmer's lot summary.
 - Requested date/window, quantity, pickup/drop area at appropriate precision, and relevant instructions.
@@ -413,14 +413,14 @@ Show the calculation explicitly:
 - Provider response states: pending, accepted/quoted, rejected, or clarification needed.
 - Confirmed state only after explicit provider confirmation and any necessary details.
 
-### F-D12 — Sale Activity
+### F-D12: Sale Activity
 
 - Chronological records of lot, offer, service-request, and sale-status events relevant to the farmer.
 - Clear timestamps and statuses.
 - Empty state for a new user.
 - Do not imply that a sale completed unless the underlying event confirms it.
 
-### F-D13 — Notifications Centre
+### F-D13: Notifications Centre
 
 A functional design for an in-app notification centre:
 
@@ -436,7 +436,7 @@ A functional design for an in-app notification centre:
 - Loading and error states.
 - Unread counter in the global header.
 
-### F-D14 — Profile & Settings
+### F-D14: Profile & Settings
 
 - Basic account and role details.
 - Contact/privacy preferences.
@@ -446,18 +446,18 @@ A functional design for an in-app notification centre:
 
 ## 7.2 Buyer desktop screens
 
-### B-D01 — Buyer Dashboard
+### B-D01: Buyer Dashboard
 
 - Summary of active requirements and offer activity.
 - Links to Requirements, Matching Lots, Offer Management, and Notifications.
 - No fabricated match counts or live demand claims.
 
-### B-D02 — Requirements
+### B-D02: Requirements
 
 - Create/edit a produce requirement: commodity, quantity, unit, quality/grade if applicable, service area/location, and date window if supported.
 - Validation and submitted/saved states.
 
-### B-D03 — Matching Lots
+### B-D03: Matching Lots
 
 - Lots that satisfy the visible requirement criteria.
 - Only farmer-approved fields.
@@ -465,13 +465,13 @@ A functional design for an in-app notification centre:
 - Empty/no-match state.
 - Clearly label demonstration data when used.
 
-### B-D04 — Lot Details (Buyer view)
+### B-D04: Lot Details (Buyer view)
 
 - Permitted produce-lot details.
 - Clear indication of information that will be shared after the applicable action/consent.
 - Action to make an offer.
 
-### B-D05 — Make an Offer
+### B-D05: Make an Offer
 
 - Offered quantity and unit.
 - Offer price and unit/basis.
@@ -480,7 +480,7 @@ A functional design for an in-app notification centre:
 - Review and submit step or explicit confirmation.
 - Validation, success, and error states.
 
-### B-D06 — Offer Management
+### B-D06: Offer Management
 
 - Buyer's own offers and statuses.
 - Offer detail view.
@@ -489,29 +489,29 @@ A functional design for an in-app notification centre:
 
 ## 7.3 Logistics-provider desktop screens
 
-### L-D01 — Service Dashboard
+### L-D01: Service Dashboard
 
 - Summary of provider's own active listings and incoming requests.
 - Clear separation of transport and storage services.
 
-### L-D02 — Transport Listings
+### L-D02: Transport Listings
 
 - Provider's own transport listing records.
 - Service area, vehicle/capacity details only to the extent needed, price basis, availability window, and status.
 
-### L-D03 — Storage Listings
+### L-D03: Storage Listings
 
 - Provider's own storage listing records.
 - Storage type, available capacity, service area, pricing basis, availability, and constraints.
 
-### L-D04 — Request Details
+### L-D04: Request Details
 
 - Request information received by the provider.
 - Farmer/lot information limited to what is needed and authorised.
 - Actions: accept, reject, or request clarification/quote where supported.
 - Confirmation step before changing status.
 
-### L-D05 — Provider Activity
+### L-D05: Provider Activity
 
 - Incoming and past requests, responses, and status history.
 - Empty and error states.
@@ -705,7 +705,7 @@ Exception branches:
 
 ---
 
-# 10. Notification system — required product feature
+# 10. Notification system: required product feature
 
 Notifications must be treated as a real product feature, not a decorative bell icon. The first release should prioritise **in-app notifications**. Email/push delivery may be documented as future work, not represented as implemented unless it is actually in scope and built.
 
@@ -838,15 +838,15 @@ The DFD Level 0 should not be overloaded with internal tables or low-level imple
 
 Decompose Farmess into numbered processes, for example:
 
-- **1.0 Account & Role Management** — registration, sign-in, profile, role and session validation.
-- **2.0 Produce Lot Management** — create, validate, update, share, and retrieve farmer-owned lots.
-- **3.0 Market Data Management** — import/retrieve observations, record source/date/unit, validate freshness and quality.
-- **4.0 Market Comparison & Net-return Calculation** — normalise compatible units, apply known cost inputs, calculate estimates, expose assumptions.
-- **5.0 Buyer Requirements & Matching** — manage requirements, identify eligible lots, enforce privacy rules.
-- **6.0 Offer Management** — create, validate, update status, and retrieve buyer offers.
-- **7.0 Logistics & Storage Coordination** — manage service listings, submit requests, route requests, record provider responses.
-- **8.0 Notification Management** — resolve recipients, create records, read/unread state, deep-link permission check.
-- **9.0 Activity & Sale Status Management** — record relevant status changes and display role-specific history.
+- **1.0 Account & Role Management**: registration, sign-in, profile, role and session validation.
+- **2.0 Produce Lot Management**: create, validate, update, share, and retrieve farmer-owned lots.
+- **3.0 Market Data Management**: import/retrieve observations, record source/date/unit, validate freshness and quality.
+- **4.0 Market Comparison & Net-return Calculation**: normalise compatible units, apply known cost inputs, calculate estimates, expose assumptions.
+- **5.0 Buyer Requirements & Matching**: manage requirements, identify eligible lots, enforce privacy rules.
+- **6.0 Offer Management**: create, validate, update status, and retrieve buyer offers.
+- **7.0 Logistics & Storage Coordination**: manage service listings, submit requests, route requests, record provider responses.
+- **8.0 Notification Management**: resolve recipients, create records, read/unread state, deep-link permission check.
+- **9.0 Activity & Sale Status Management**: record relevant status changes and display role-specific history.
 
 Show logical data stores, for example:
 
@@ -1015,7 +1015,7 @@ Do not mark a produce lot as sold solely because an offer was accepted. Offer ac
 
 The following are candidate references for market/agricultural information. They are not proof that an API is integrated or that data access is currently available. The team must validate access, terms, data fields, update frequency, units, reliability, and permission before claiming integration.
 
-- Open Government Data India — current daily price information: https://data.gov.in/resource/current-daily-price-various-commodities-various-markets-mandi
+- Open Government Data India, current daily price information: https://data.gov.in/resource/current-daily-price-various-commodities-various-markets-mandi
 - AGMARKNET: https://agmarknet.gov.in/
 - e-NAM: https://www.enam.gov.in/
 - National Horticulture Board: https://www.nhb.gov.in/csrIndex.aspx
@@ -1225,12 +1225,12 @@ Use this section as an ownership guide; it is not a claim that any work has alre
 
 | Team member | Suggested responsibility |
 |---|---|
-| Mayank — Team Lead / Product Owner | Product scope, final UX decisions, integration, review, presentation narrative |
-| Prince Kumar — Backend & Platform | Role/permission model, API/backend structure, DFDs, database and access-control implementation |
-| Bhavishya Jain — UI/UX & Frontend | Design system, responsive screens, components, frontend implementation and Figma prototype quality |
-| Yash — Backend & Data | Market-source validation, data mapping, units, freshness, ingestion/validation |
-| Atharv Singh — Marketplace & QA | Buyer workflow, logistics workflow, edge cases, test cases and acceptance checks |
-| Rajan Kumar — Data & Recommendation | Net-return calculation, comparison assumptions, cost breakdown and history/comparison rules |
+| Mayank, Team Lead / Product Owner | Product scope, final UX decisions, integration, review, presentation narrative |
+| Prince Kumar, Backend & Platform | Role/permission model, API/backend structure, DFDs, database and access-control implementation |
+| Bhavishya Jain, UI/UX & Frontend | Design system, responsive screens, components, frontend implementation and Figma prototype quality |
+| Yash, Backend & Data | Market-source validation, data mapping, units, freshness, ingestion/validation |
+| Atharv Singh, Marketplace & QA | Buyer workflow, logistics workflow, edge cases, test cases and acceptance checks |
+| Rajan Kumar, Data & Recommendation | Net-return calculation, comparison assumptions, cost breakdown and history/comparison rules |
 
 The team is beginner-heavy. Keep the first release understandable and implementable. Prefer fewer complete, reliable workflows over many incomplete advanced features.
 
@@ -1257,7 +1257,7 @@ Use native editable Figma elements. Use auto layout, components, and constraints
 
 ---
 
-# 21. Final instruction to the GPT — execute this now
+# 21. Final instruction to the GPT: execute this now
 
 **Start the work now. Do not ask the user to repeat the product requirements in this file.**
 

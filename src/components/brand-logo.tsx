@@ -3,7 +3,7 @@ import type { SVGProps } from "react";
 type Ground = "solid" | "glass";
 
 /**
- * Farmess mark: a sprout whose stem rises like a price trend line —
+ * Farmess mark: a sprout whose stem rises like a price trend line:
  * the farm and the market in one symbol. Keep in sync with app/icon.svg.
  *
  * `ground="glass"` draws a translucent tile for use on dark brand backgrounds.

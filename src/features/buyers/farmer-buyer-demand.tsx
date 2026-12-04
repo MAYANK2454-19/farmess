@@ -173,7 +173,7 @@ export function FarmerBuyerDemand() {
                         {m.requirement.variety ? ` (${m.requirement.variety})` : ""}
                         {m.requirement.grade ? `, grade ${m.requirement.grade}` : ""} ·{" "}
                         {m.requirement.minQuantity}
-                        {m.requirement.maxQuantity ? `–${m.requirement.maxQuantity}` : "+"}{" "}
+                        {m.requirement.maxQuantity ? `-${m.requirement.maxQuantity}` : "+"}{" "}
                         {m.requirement.unit}
                         {m.requirement.marketArea ? ` · ${m.requirement.marketArea}` : ""} · by{" "}
                         {dateLabel(m.requirement.deliveryBy)}

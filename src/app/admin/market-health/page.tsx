@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 function formatDate(value: string | null) {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime())) return "Invalid date";
   return new Intl.DateTimeFormat("en-IN", {

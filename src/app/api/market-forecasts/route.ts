@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canonicalState, ogdStateName, sourceDistrictNames } from "@/lib/location/india";
 import { canonicalCommodity } from "@/lib/market-data/commodities";
 import { mandiKey } from "@/lib/market-data/mandi-key";
-import { dailySeries, forecastPrices, MINIMUM_REPORTS } from "@/lib/market-data/price-forecast";
+import { forecastPrices, MINIMUM_REPORTS, prepareReports } from "@/lib/market-data/price-forecast";
 import { mlForecast, type MlForecastResult, type MlSeries } from "@/lib/market-data/ml-forecast";
 import {
   weatherForecast,
@@ -67,7 +67,9 @@ async function loadStateRows(supabase: Supabase, state: string, since: string) {
       .ilike("state", state)
       .gte("observation_date", since)
       .not("modal_price_paise_per_quintal", "is", null)
-      .order("id", { ascending: true })
+      // Newest first: if a state ever holds more rows than are read, the oldest are left out.
+      .order("observation_date", { ascending: false })
+      .order("id", { ascending: false })
       .range(page * POOL_PAGE, page * POOL_PAGE + POOL_PAGE - 1);
     if (error) return null;
     rows.push(...((data ?? []) as Row[]));
@@ -79,9 +81,18 @@ async function loadStateRows(supabase: Supabase, state: string, since: string) {
 const seriesKey = (row: Pick<Row, "crop" | "market_name" | "district">) =>
   `${row.crop.toLowerCase()}|${mandiKey(row.market_name, row.district)}`;
 
-function toSeries(key: string, points: { date: string; price: number }[]): MlSeries {
-  const daily = dailySeries(points);
-  return { key, dates: daily.map((p) => p.date), prices: daily.map((p) => p.price) };
+/**
+ * One series per stretch of reporting (see prepareReports), oldest first, so
+ * the models learn nothing across a long break: the last report before an
+ * off-season is not "the report before" the first one after it. Likely entry
+ * errors are left out, as they are for the statistical model.
+ */
+function toRuns(key: string, points: { date: string; price: number }[]): MlSeries[] {
+  return prepareReports(points).runs.map((run) => ({
+    key: `${key}@${run[0].date}`,
+    dates: run.map((p) => p.date),
+    prices: run.map((p) => p.price),
+  }));
 }
 
 /**
@@ -244,9 +255,10 @@ async function handleGET(request: NextRequest) {
   let ml: MlForecastResult | { status: "unavailable" } = { status: "unavailable" };
   let weather: WeatherAnswer = { status: "unavailable", reason: "not_evaluated" };
   let weatherOutlook: WeatherOutlook | null = null;
-  // Same rule as the statistical model: never forecast from out-of-date prices.
-  const stale = result.status === "trend_only" && result.reason === "stale";
-  if (result.status !== "insufficient_history" && !stale) {
+  // Same rules as the statistical model: never forecast from out-of-date prices,
+  // nor from the few reports since a mandi started reporting again.
+  const held = result.status === "trend_only" && result.reason !== "no_skill";
+  if (result.status !== "insufficient_history" && !held) {
     const grouped = new Map<
       string,
       { district: string; points: { date: string; price: number }[] }
@@ -260,10 +272,12 @@ async function handleGET(request: NextRequest) {
       });
       grouped.set(key, entry);
     }
-    const pool: MlSeries[] = [...grouped.entries()].map(([key, entry]) =>
-      toSeries(key, entry.points),
+    const runsByKey = new Map(
+      [...grouped.entries()].map(([key, entry]) => [key, toRuns(key, entry.points)] as const),
     );
-    const target = pool.find((series) => series.key === chosen.key);
+    const pool: MlSeries[] = [...runsByKey.values()].flat();
+    // The mandi's current stretch of reporting is what gets forecast.
+    const target = runsByKey.get(chosen.key)?.at(-1);
     if (target) {
       const version = `${pool.length}:${stateRows.length}:${target.dates[target.dates.length - 1]}`;
       const cacheKey = `${stateName}|${chosen.key}|${version}`;
@@ -284,10 +298,12 @@ async function handleGET(request: NextRequest) {
       } else if (stateName && targetDistrict) {
         const cropPool: WeatherSeries[] = [...grouped.entries()]
           .filter(([key]) => key.startsWith(`${cropLower}|`))
-          .map(([key, entry]) => ({
-            ...toSeries(key, entry.points),
-            weatherKey: weatherKey(entry.district),
-          }));
+          .flatMap(([key, entry]) =>
+            (runsByKey.get(key) ?? []).map((series) => ({
+              ...series,
+              weatherKey: weatherKey(entry.district),
+            })),
+          );
         const districts = [
           ...new Set(
             [...grouped.entries()]
@@ -308,7 +324,7 @@ async function handleGET(request: NextRequest) {
         const savedTarget = saved.rows.get(targetKey) ?? [];
         const outlook = outlookRows ? indexWeather(savedTarget, outlookRows) : null;
 
-        const weatherTarget = cropPool.find((series) => series.key === chosen.key);
+        const weatherTarget = cropPool.find((series) => series.key === target.key);
         if (weatherTarget) {
           const weatherRows = [...saved.rows.values()].reduce((sum, rows) => sum + rows.length, 0);
           const weatherVersion = `${version}:${weatherRows}:${outlookRows?.[outlookRows.length - 1]?.date ?? "-"}`;

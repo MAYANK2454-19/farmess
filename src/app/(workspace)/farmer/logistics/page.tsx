@@ -1,4 +1,5 @@
 import { LogisticsDiscovery } from "@/features/logistics/logistics-discovery";
+import { RegisteredStorage } from "@/features/logistics/registered-storage";
 import { ServiceRequestBoard } from "@/features/logistics/service-request-board";
 
 export default function LogisticsPage() {
@@ -24,6 +25,7 @@ export default function LogisticsPage() {
         </p>
       </div>
       <ServiceRequestBoard />
+      <RegisteredStorage />
     </main>
   );
 }

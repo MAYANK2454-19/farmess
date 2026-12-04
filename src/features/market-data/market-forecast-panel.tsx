@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type {
-  ForecastPoint,
-  PriceForecastResult,
-  PricePoint,
+import {
+  MAX_REPORT_GAP_DAYS,
+  type ForecastPoint,
+  type PriceForecastResult,
+  type PricePoint,
 } from "@/lib/market-data/price-forecast";
 import type { MlForecastResult } from "@/lib/market-data/ml-forecast";
 import type { WeatherForecastResult } from "@/lib/market-data/weather-forecast";
@@ -100,9 +101,14 @@ function TrendChart({
     pad.left + ((day(date) - minX) / (maxX - minX)) * (width - pad.left - pad.right);
   const y = (value: number) =>
     pad.top + (1 - (value - minY) / Math.max(1, maxY - minY)) * (height - pad.top - pad.bottom);
+  // The line is lifted across a break in reporting of more than 30 days, so a
+  // stretch with no reports is not drawn as if prices had been seen there.
   const line = (points: { date: string; price: number }[]) =>
     points
-      .map((p, i) => `${i ? "L" : "M"}${x(p.date).toFixed(1)},${y(p.price).toFixed(1)}`)
+      .map((p, i) => {
+        const joined = i > 0 && day(p.date) - day(points[i - 1].date) <= MAX_REPORT_GAP_DAYS;
+        return `${joined ? "L" : "M"}${x(p.date).toFixed(1)},${y(p.price).toFixed(1)}`;
+      })
       .join(" ");
   const last = history[history.length - 1];
   const ticks = [0, 0.5, 1].map((t) => minY + t * (maxY - minY));
@@ -307,9 +313,9 @@ function WeatherBlock({
         {outlook.days.map((day) => (
           <li key={day.date}>
             <span>{shortDate(day.date)}</span>
-            <strong>{day.rainMm === null ? "—" : `${Math.round(day.rainMm * 10) / 10} mm`}</strong>
+            <strong>{day.rainMm === null ? "-" : `${Math.round(day.rainMm * 10) / 10} mm`}</strong>
             <span>
-              {day.tmaxC === null ? "—" : `${Math.round(day.tmaxC)}°`}
+              {day.tmaxC === null ? "-" : `${Math.round(day.tmaxC)}°`}
               {day.tminC === null ? "" : ` / ${Math.round(day.tminC)}°`}
             </span>
           </li>
@@ -318,8 +324,7 @@ function WeatherBlock({
       {scenarios ? (
         <>
           <p className={styles.weatherLead}>
-            What the weather could do to the price by {shortDate(scenarios.date)}, according to the
-            weather-aware model:
+            {`What the weather could do to the price by ${shortDate(scenarios.date)}, according to the weather-aware model:`}
           </p>
           <div className={styles.scenarios}>
             <div>
@@ -361,11 +366,17 @@ export function MarketForecastPanel({
   market,
   state,
   district,
+  signedIn = true,
 }: {
   crop: string;
   market: string;
   state?: string;
   district?: string;
+  /**
+   * False on the public price page. A visitor sees the trend and forecasts from
+   * prices already saved; fetching more from data.gov.in is done for members only.
+   */
+  signedIn?: boolean;
 }) {
   const [picked, setPicked] = useState("");
   const [reload, setReload] = useState(0);
@@ -413,8 +424,12 @@ export function MarketForecastPanel({
   // Prices are fetched only for an area the person chose (or their profile's),
   // never for wherever the saved prices happen to come from.
   const fetchState = state?.trim() ?? "";
-  const automatic = useAutomaticFetch(crop, fetchState, district?.trim() ?? "", () =>
-    setReload((n) => n + 1),
+  // With no state the check is never sent, which is how a visitor's page stays quiet.
+  const automatic = useAutomaticFetch(
+    crop,
+    signedIn ? fetchState : "",
+    district?.trim() ?? "",
+    () => setReload((n) => n + 1),
   );
 
   // District weather is fetched in the background on first use; look again shortly.
@@ -460,6 +475,19 @@ export function MarketForecastPanel({
       ? result.backtest.baselineMae
       : null;
   const staleNote = result?.status === "trend_only" && result.reason === "stale";
+  // The mandi started reporting again after a long break and has too few reports since.
+  const resumed =
+    result?.status === "trend_only" && result.reason === "resumed"
+      ? (result.resumed ?? null)
+      : null;
+  /** Reports the server left out as likely entry errors (a price per kg typed as per quintal). */
+  const leftOut = result && result.status !== "insufficient_history" ? result.trend.leftOut : [];
+  /** Why no model was run at all, if that is the case. */
+  const heldBack = staleNote
+    ? "No, prices are out of date"
+    : resumed
+      ? "No, too few reports since the break"
+      : null;
 
   return (
     <section className={`panel ${styles.root}`} aria-labelledby="market-forecast-heading">
@@ -472,9 +500,9 @@ export function MarketForecastPanel({
               : "Price trend and forecast"}
           </h2>
           <p className="panel-caption">
-            From real government (AGMARKNET) mandi reports, fetched automatically for the crop and
-            area you choose. A forecast is shown only if it was more accurate than “today’s price
-            stays the same” on recent reports.
+            From real government (AGMARKNET) mandi reports. A forecast is shown only if it was
+            clearly and consistently more accurate than “today’s price stays the same” on recent
+            reports it had not seen.
           </p>
         </div>
       </div>
@@ -483,8 +511,7 @@ export function MarketForecastPanel({
 
       {data?.area?.widened && data.area.district ? (
         <p className={styles.fetchNotice} role="note">
-          No mandi in {data.area.district} district reports {data.crop}, so mandis elsewhere in{" "}
-          {data.area.state} are shown.
+          {`No mandi in ${data.area.district} district reports ${data.crop}, so mandis elsewhere in ${data.area.state} are shown.`}
         </p>
       ) : data?.area?.district && data.area.sourceDistrict ? (
         <p className={styles.fetchNotice} role="note">
@@ -523,29 +550,33 @@ export function MarketForecastPanel({
         </div>
       ) : data?.status === "no_saved_prices" ? (
         <div className={styles.message}>
-          <strong>No saved prices for {data.crop} here yet</strong>
-          {automatic?.view.phase === "fetching" || automatic?.view.phase === "waiting"
-            ? "They are being fetched from data.gov.in now. This page updates by itself."
-            : automatic?.view.phase === "retrying"
-              ? "Farmess is still trying to fetch them from data.gov.in. This page updates by itself."
-              : !fetchState
-                ? "Choose your state and district above and Farmess fetches the prices from data.gov.in automatically."
-                : automatic && !automatic.status.configured
-                  ? "Automatic price fetching is not set up on this server yet."
-                  : automatic?.view.phase === "none"
-                    ? "data.gov.in has no recent reports for this crop here. Try a nearby district or the whole state."
-                    : automatic
-                      ? "Nothing could be fetched for this crop here just now. data.gov.in may have no recent reports for it, or may be limiting requests. Farmess tries again the next time this page is opened."
-                      : data.message}
+          <strong>{`No saved prices for ${data.crop} here yet`}</strong>
+          {!signedIn
+            ? "The trend is drawn from prices Farmess has saved, and nobody has looked this crop up here yet. Sign in and Farmess fetches the past year of prices for it automatically."
+            : automatic?.view.phase === "fetching" || automatic?.view.phase === "waiting"
+              ? "They are being fetched from data.gov.in now. This page updates by itself."
+              : automatic?.view.phase === "retrying"
+                ? "Farmess is still trying to fetch them from data.gov.in. This page updates by itself."
+                : !fetchState
+                  ? "Choose your state and district above and Farmess fetches the prices from data.gov.in automatically."
+                  : automatic && !automatic.status.configured
+                    ? "Automatic price fetching is not set up on this server yet."
+                    : automatic?.view.phase === "none"
+                      ? "data.gov.in has no recent reports for this crop here. Try a nearby district or the whole state."
+                      : automatic
+                        ? "Nothing could be fetched for this crop here just now. data.gov.in may have no recent reports for it, or may be limiting requests. Farmess tries again the next time this page is opened."
+                        : data.message}
         </div>
       ) : result?.status === "insufficient_history" ? (
         <div className={styles.message}>
           <strong>Not enough history yet</strong>
-          Farmess has {result.reportCount} report day(s) for this mandi. A trend needs at least{" "}
-          {result.minimumReports}.{" "}
-          {automatic?.view.busy
-            ? "More are being fetched now."
-            : "More are fetched automatically as data.gov.in publishes them."}
+          {/* One piece of text, so it is translated as a whole sentence. */}
+          {`Farmess has ${result.reportCount} report day(s) for this mandi. A trend needs at least ${result.minimumReports}.`}{" "}
+          {!signedIn
+            ? "More are fetched when a signed-in member looks this crop up."
+            : automatic?.view.busy
+              ? "More are being fetched now."
+              : "More are fetched automatically as data.gov.in publishes them."}
         </div>
       ) : result ? (
         <>
@@ -566,7 +597,7 @@ export function MarketForecastPanel({
                 }
               >
                 {result.trend.change30dPercent === null
-                  ? "—"
+                  ? "-"
                   : `${result.trend.change30dPercent > 0 ? "+" : ""}${result.trend.change30dPercent}%`}
               </strong>
             </div>
@@ -627,6 +658,12 @@ export function MarketForecastPanel({
             ) : null}
           </div>
 
+          {leftOut.length > 0 ? (
+            <p className={styles.note}>
+              {`Reports left out as likely entry errors, because they are more than 4 times above or below the reports around them: ${leftOut.length}. The latest was ${rupees(leftOut[leftOut.length - 1].price)} a quintal on ${shortDate(leftOut[leftOut.length - 1].date)}.`}
+            </p>
+          ) : null}
+
           <div className="table-wrap">
             <table className={`produce-table ${styles.models}`}>
               <caption className={styles.caption}>
@@ -643,18 +680,16 @@ export function MarketForecastPanel({
               <tbody>
                 <tr>
                   <td>&ldquo;Today&rsquo;s price stays the same&rdquo; (baseline)</td>
-                  <td>{baselineMae === null ? "—" : rupees(baselineMae)}</td>
+                  <td>{baselineMae === null ? "-" : rupees(baselineMae)}</td>
                   <td>Reference</td>
                 </tr>
                 <tr>
                   <td>Statistical model (smoothing / moving average)</td>
-                  <td>{result.backtest ? rupees(result.backtest.modelMae) : "—"}</td>
+                  <td>{result.backtest ? rupees(result.backtest.modelMae) : "-"}</td>
                   <td>
                     {statsPassed
                       ? "Yes, beat the baseline"
-                      : staleNote
-                        ? "No, prices are out of date"
-                        : "No, not better than the baseline"}
+                      : (heldBack ?? "No, not clearly better than the baseline")}
                   </td>
                 </tr>
                 <tr>
@@ -664,18 +699,16 @@ export function MarketForecastPanel({
                       : "Machine learning (gradient-boosted trees)"}
                   </td>
                   <td>
-                    {ml && ml.status !== "insufficient_data" ? rupees(ml.backtest.modelMae) : "—"}
+                    {ml && ml.status !== "insufficient_data" ? rupees(ml.backtest.modelMae) : "-"}
                   </td>
                   <td>
                     {!ml
-                      ? staleNote
-                        ? "No, prices are out of date"
-                        : "Not available"
+                      ? (heldBack ?? "Not available")
                       : ml.status === "insufficient_data"
                         ? `No, needs ${ml.minimumSamples} training examples (has ${ml.trainingSamples})`
                         : mlPassed
                           ? "Yes, beat the baseline"
-                          : "No, not better than the baseline"}
+                          : "No, not clearly better than the baseline"}
                   </td>
                 </tr>
                 <tr>
@@ -687,23 +720,22 @@ export function MarketForecastPanel({
                   <td>
                     {weather && weather.status !== "insufficient_data"
                       ? rupees(weather.backtest.modelMae)
-                      : "—"}
+                      : "-"}
                   </td>
                   <td>
                     {!weather
-                      ? staleNote
-                        ? "No, prices are out of date"
-                        : data?.weather?.status === "unavailable" &&
-                            data.weather.reason === "weather_disabled"
+                      ? (heldBack ??
+                        (data?.weather?.status === "unavailable" &&
+                        data.weather.reason === "weather_disabled"
                           ? "Not available on this server"
-                          : "Not available"
+                          : "Not available"))
                       : weather.status === "insufficient_data"
                         ? weather.reason === "no_weather"
                           ? "Weather for this district is being fetched"
                           : `No, needs ${weather.minimumSamples} training examples (has ${weather.trainingSamples})`
                         : weatherPassed
                           ? "Yes, beat the baseline"
-                          : "No, not better than the baseline"}
+                          : "No, not clearly better than the baseline"}
                   </td>
                 </tr>
               </tbody>
@@ -712,12 +744,10 @@ export function MarketForecastPanel({
 
           {weather && weather.status !== "insufficient_data" ? (
             <p className={styles.note}>
-              The weather model is tested the hard way: it gets only weather known on the day of the
-              forecast. With the real weather of the following days its error would have been{" "}
-              {rupees(weather.backtest.knownWeatherMae)}
+              {`The weather model is tested the hard way: it gets only weather known on the day of the forecast. With the real weather of the following days its error would have been ${rupees(weather.backtest.knownWeatherMae)}.`}
               {weatherPassed
-                ? `; weather inputs account for about ${Math.round(weatherPassed.weatherShare * 100)}% of what it learned.`
-                : "."}
+                ? ` Weather inputs account for about ${Math.round(weatherPassed.weatherShare * 100)}% of what it learned.`
+                : ""}
             </p>
           ) : null}
 
@@ -725,10 +755,14 @@ export function MarketForecastPanel({
 
           <p className={styles.note}>
             {best && bestLast
-              ? `Expected around ${rupees(bestLast.price)} per quintal by ${shortDate(bestLast.date)} (likely range ${rupees(bestLast.low)}–${rupees(bestLast.high)}), from the ${best.label.toLowerCase()}, which had the lowest error. This is an estimate, not a guaranteed price.`
+              ? `Expected around ${rupees(bestLast.price)} per quintal by ${shortDate(bestLast.date)} (likely range ${rupees(bestLast.low)}-${rupees(bestLast.high)}), from the ${best.label.toLowerCase()}, which had the lowest error. This is an estimate, not a guaranteed price.`
               : staleNote
-                ? `The latest saved report is from ${shortDate(result.trend.latestDate)}, so no forecast is shown. Newer prices are fetched automatically when data.gov.in publishes them.`
-                : "No forecast is shown because no model was more accurate than assuming today’s price holds. The trend above is still real reported data."}
+                ? signedIn
+                  ? `The latest saved report is from ${shortDate(result.trend.latestDate)}, so no forecast is shown. Newer prices are fetched automatically when data.gov.in publishes them.`
+                  : `The latest saved report is from ${shortDate(result.trend.latestDate)}, so no forecast is shown. Newer prices are fetched when a signed-in member looks this crop up.`
+                : resumed
+                  ? `This mandi started reporting again on ${shortDate(resumed.since)} after a break of more than a month. A forecast needs ${resumed.minimumReports} reports in a row and there are ${resumed.reports} so far, so no forecast is shown. The trend above is still real reported data.`
+                  : "No forecast is shown because no model was clearly and consistently more accurate than assuming today’s price holds. The trend above is still real reported data."}
           </p>
         </>
       ) : null}

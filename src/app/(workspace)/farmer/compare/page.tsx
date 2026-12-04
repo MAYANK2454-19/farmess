@@ -8,7 +8,7 @@ export default function ComparePage() {
           <p className="eyebrow">Net return</p>
           <h1>Compare selling options</h1>
           <p className="page-subtitle">
-            See what you keep after transport, handling, market charges and quality loss — not just
+            See what you keep after transport, handling, market charges and quality loss, not just
             the headline price.
           </p>
         </div>

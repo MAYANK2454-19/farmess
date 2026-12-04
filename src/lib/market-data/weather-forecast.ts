@@ -21,6 +21,7 @@
  * could move the price. Nothing is shown if the model fails the test.
  */
 
+import { clearlyBeatsBaseline } from "./forecast-skill.ts";
 import { fitBooster, mean, MIN_LEAF, predictBooster, quantile } from "./gbm.ts";
 import {
   mlFeatures,
@@ -223,6 +224,9 @@ export function weatherForecast(input: {
   const modelErrors: number[][] = Array.from({ length: horizon }, () => []);
   const knownErrors: number[] = [];
   const baselineErrors: number[] = [];
+  // The same errors summed for each tested report, oldest first (see forecast-skill.ts).
+  const modelByOrigin = Array<number>(origins).fill(0);
+  const baselineByOrigin = Array<number>(origins).fill(0);
   for (let h = 1; h <= horizon; h += 1) {
     const train = perHorizon[h - 1].filter((s) => s.targetDate <= testCut);
     if (train.length < MIN_LEAF * 4) continue;
@@ -238,11 +242,15 @@ export function weatherForecast(input: {
       if (!inputs) continue;
       const actual = target.prices[origin + h];
       const from = target.prices[origin];
-      modelErrors[h - 1].push(
-        Math.abs(from * Math.exp(predictBooster(booster, inputs.xKnownOnly)) - actual),
+      const modelError = Math.abs(
+        from * Math.exp(predictBooster(booster, inputs.xKnownOnly)) - actual,
       );
+      const baselineError = Math.abs(from - actual);
+      modelErrors[h - 1].push(modelError);
       knownErrors.push(Math.abs(from * Math.exp(predictBooster(booster, inputs.x)) - actual));
-      baselineErrors.push(Math.abs(from - actual));
+      baselineErrors.push(baselineError);
+      modelByOrigin[origin - testStart] += modelError;
+      baselineByOrigin[origin - testStart] += baselineError;
     }
   }
   if (modelErrors.some((list) => list.length === 0)) {
@@ -262,7 +270,8 @@ export function weatherForecast(input: {
   };
   const model = `Gradient-boosted trees with district weather (depth ${chosen.depth}, ${chosen.rounds} rounds) trained on ${usable.length} mandi series of this crop`;
   const base = { model, trainingSamples, seriesUsed: usable.length, backtest };
-  if (!(backtest.modelMae < backtest.baselineMae)) {
+  // Shown only when clearly and consistently ahead of the baseline, not by a rupee.
+  if (!clearlyBeatsBaseline(modelByOrigin, baselineByOrigin)) {
     return {
       status: "no_skill",
       ...base,

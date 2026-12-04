@@ -23,6 +23,18 @@ const initialInput: NetRealisationInput = {
   otherDeductions: "",
 };
 
+/** "15000.00" -> "₹15,000"; paise are shown only when there are any. */
+function money(value: string): string {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "₹" + value;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
 function getFieldLabel(field: CalculationField): string {
   if (field === "quantity") return "Quantity";
   if (field === "unit") return "Quantity unit";
@@ -34,6 +46,7 @@ function getFieldLabel(field: CalculationField): string {
 export function NetRealisationCalculator() {
   const [input, setInput] = useState<NetRealisationInput>(initialInput);
   const result = useMemo(() => calculateNetRealisation(input), [input]);
+  const loss = result.netRealisation !== null && result.netRealisation.startsWith("-");
 
   function update<K extends keyof NetRealisationInput>(key: K, value: NetRealisationInput[K]) {
     setInput((current) => ({ ...current, [key]: value }));
@@ -88,7 +101,8 @@ export function NetRealisationCalculator() {
             </label>
 
             <label className={"form-field " + styles.wideField}>
-              <span className="form-label">Expected selling rate (₹ / {input.unit}) *</span>
+              {/* One piece of text, so it is translated as a whole. */}
+              <span className="form-label">{`Expected selling rate (₹ per ${input.unit}) *`}</span>
               <input
                 className="form-control"
                 type="number"
@@ -162,7 +176,7 @@ export function NetRealisationCalculator() {
 
         <h2 className={styles.netLabel}>Estimated net realisation</h2>
         <p className={styles.netValue} aria-live="polite">
-          {result.netRealisation === null ? "—" : "₹" + result.netRealisation}
+          {result.netRealisation === null ? "-" : money(result.netRealisation)}
         </p>
         <p className={styles.resultCaption}>
           {result.status === "complete"
@@ -170,14 +184,28 @@ export function NetRealisationCalculator() {
             : "Complete and validate all required fields to see the net amount."}
         </p>
 
+        {loss ? (
+          <div className={styles.notice} role="status">
+            <strong>The costs are higher than the sale value</strong>
+            <span>At this rate the lot would sell at a loss. Check the rate and each cost.</span>
+          </div>
+        ) : null}
+
         <div className={styles.totals}>
+          {result.netPerUnit !== null ? (
+            <div className={styles.totalRow}>
+              {/* The figure to set against another mandi's rate or a buyer's offer. */}
+              <span>{`Left per ${input.unit} after costs`}</span>
+              <strong>{money(result.netPerUnit)}</strong>
+            </div>
+          ) : null}
           <div className={styles.totalRow}>
             <span>Expected sale value</span>
-            <strong>{result.grossSaleValue === null ? "—" : "₹" + result.grossSaleValue}</strong>
+            <strong>{result.grossSaleValue === null ? "-" : money(result.grossSaleValue)}</strong>
           </div>
           <div className={styles.totalRow}>
             <span>Total deductions</span>
-            <strong>{result.deductionsTotal === null ? "—" : "₹" + result.deductionsTotal}</strong>
+            <strong>{result.deductionsTotal === null ? "-" : money(result.deductionsTotal)}</strong>
           </div>
         </div>
 
@@ -189,7 +217,7 @@ export function NetRealisationCalculator() {
               <strong>
                 {result.deductionBreakdown[field.key] === null
                   ? "Not entered"
-                  : "₹" + result.deductionBreakdown[field.key]}
+                  : money(result.deductionBreakdown[field.key] as string)}
               </strong>
             </div>
           ))}
@@ -198,7 +226,15 @@ export function NetRealisationCalculator() {
         {result.missingFields.length > 0 ? (
           <div className={styles.notice} role="status">
             <strong>Still required</strong>
-            <span>{result.missingFields.map(getFieldLabel).join(", ")}.</span>
+            {/* Each name is its own piece of text, so each is translated. */}
+            <span>
+              {result.missingFields.map((field, index) => (
+                <span key={field}>
+                  {getFieldLabel(field)}
+                  {index < result.missingFields.length - 1 ? ", " : "."}
+                </span>
+              ))}
+            </span>
           </div>
         ) : null}
 

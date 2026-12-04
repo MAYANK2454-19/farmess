@@ -14,10 +14,11 @@
  *  2. The chosen model is retrained on data before the test period and
  *     tested on the target mandi's most recent reports, which it never saw,
  *     against the "price stays the same" baseline.
- *  3. Only if it beats the baseline is a forecast returned; it is then
- *     retrained on all data.
+ *  3. Only if it clearly beats the baseline (forecast-skill.ts) is a forecast
+ *     returned; it is then retrained on all data.
  */
 
+import { clearlyBeatsBaseline } from "./forecast-skill.ts";
 import { fitBooster, mean, MIN_LEAF, predictBooster as predict, quantile } from "./gbm.ts";
 
 export type MlSeries = { key: string; dates: string[]; prices: number[] };
@@ -138,6 +139,9 @@ export function mlForecast(target: MlSeries, pool: MlSeries[]): MlForecastResult
   // 2. Test on the target mandi's latest reports, unseen in training.
   const modelErrors: number[][] = Array.from({ length: horizon }, () => []);
   const baselineErrors: number[] = [];
+  // The same errors summed for each tested report, oldest first (see forecast-skill.ts).
+  const modelByOrigin = Array<number>(origins).fill(0);
+  const baselineByOrigin = Array<number>(origins).fill(0);
   for (let h = 1; h <= horizon; h += 1) {
     const booster = fitBooster(
       perHorizon[h - 1].filter((s) => s.targetDate <= testCut),
@@ -148,10 +152,12 @@ export function mlForecast(target: MlSeries, pool: MlSeries[]): MlForecastResult
       const x = mlFeatures(target.dates, logs, origin);
       if (!x) continue;
       const actual = target.prices[origin + h];
-      modelErrors[h - 1].push(
-        Math.abs(target.prices[origin] * Math.exp(predict(booster, x)) - actual),
-      );
-      baselineErrors.push(Math.abs(target.prices[origin] - actual));
+      const modelError = Math.abs(target.prices[origin] * Math.exp(predict(booster, x)) - actual);
+      const baselineError = Math.abs(target.prices[origin] - actual);
+      modelErrors[h - 1].push(modelError);
+      baselineErrors.push(baselineError);
+      modelByOrigin[origin - testStart] += modelError;
+      baselineByOrigin[origin - testStart] += baselineError;
     }
   }
   const backtest = {
@@ -162,7 +168,8 @@ export function mlForecast(target: MlSeries, pool: MlSeries[]): MlForecastResult
   };
   const model = `Gradient-boosted trees (depth ${chosen.depth}, ${chosen.rounds} rounds) trained on ${usable.length} mandi series`;
   const base = { model, trainingSamples, seriesUsed: usable.length, backtest };
-  if (!(backtest.modelMae < backtest.baselineMae)) {
+  // Shown only when clearly and consistently ahead of the baseline, not by a rupee.
+  if (!clearlyBeatsBaseline(modelByOrigin, baselineByOrigin)) {
     return { status: "no_skill", ...base, points: [] };
   }
 

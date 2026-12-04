@@ -36,7 +36,7 @@ const hindi = Noto_Sans_Devanagari({
 
 export const metadata: Metadata = {
   title: {
-    default: "Farmess — Know the market. Decide with confidence.",
+    default: "Farmess · Know the market. Decide with confidence.",
     template: "%s · Farmess",
   },
   description:

@@ -61,7 +61,7 @@ export default async function LoginPage({
         </div>
 
         <p className="auth-aside-footer">
-          Farmess supports your decision — you stay in control of every sale.
+          Farmess supports your decision. You stay in control of every sale.
         </p>
       </section>
       <section className="auth-main">
@@ -69,6 +69,9 @@ export default async function LoginPage({
           <LanguageSwitcher />
         </div>
         <AuthForm reason={typeof reason === "string" ? reason : undefined} />
+        <p className="auth-public-link">
+          Only want to compare mandi prices? <Link href="/markets">No account is needed.</Link>
+        </p>
       </section>
     </main>
   );

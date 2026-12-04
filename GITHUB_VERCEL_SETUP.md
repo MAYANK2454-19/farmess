@@ -1,4 +1,4 @@
-# Farmess — GitHub and Vercel setup
+# Farmess: GitHub and Vercel setup
 
 ## Current shared status
 

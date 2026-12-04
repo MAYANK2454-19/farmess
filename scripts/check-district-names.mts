@@ -521,7 +521,7 @@ for (const state of states) {
   console.log(
     `${state}: ${scan.names.length} district names, ${scan.total} rows` +
       (counted === scan.total ? "" : ` (COUNTS ADD UP TO ${counted})`) +
-      (scan.total === 0 ? ` — NO ROWS UNDER "${sourceState}"` : "") +
+      (scan.total === 0 ? ` (NO ROWS UNDER "${sourceState}")` : "") +
       `, ${unmatched} not matched to a listed district`,
   );
 }

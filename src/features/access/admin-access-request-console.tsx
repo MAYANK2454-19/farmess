@@ -130,7 +130,7 @@ function RequestRow({
         </div>
       ) : (
         <p className="access-admin-meta">
-          Reviewed {request.reviewed_at ? formatDate(request.reviewed_at) : ""} —{" "}
+          Reviewed {request.reviewed_at ? formatDate(request.reviewed_at) : ""}:{" "}
           {request.review_note}
         </p>
       )}

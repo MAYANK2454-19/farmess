@@ -56,7 +56,7 @@ The schema does not process payments and does not claim that an accepted offer m
 
 ## Applied migration ledger
 
-The connected project records these 27 applied migrations (verified 27 November 2026; file versions match the remote ledger):
+The connected project records these 28 applied migrations (verified 4 December 2026; file versions match the remote ledger):
 
 1. `20261122160345_farmess_core_backend`
 2. `20261122160439_farmess_core_backend_performance`
@@ -85,19 +85,23 @@ The connected project records these 27 applied migrations (verified 27 November 
 
 24. `20261126044346_farmess_logistics_feedback_road_route`
 25. `20261126105309_farmess_contacts_demand_transport_completion`
-26. `20261127023511_farmess_auto_import_weather_ratings_sessions` — server-only price and weather
+26. `20261127023511_farmess_auto_import_weather_ratings_sessions`: server-only price and weather
     ingestion (`claim_market_import`, `ingest_market_observations`, `ingest_weather_daily`, token
     hash in `private.server_tokens`), `weather_daily`, `ratings` with `submit_rating` and the
     aggregate-only rating functions, sale steps (`advance_sale`, `my_sales`), and the signed-in
     devices functions (`my_sessions`, `revoke_my_session`)
-27. `20261127050021_farmess_offer_fix_and_current_price_ingest` — `create_buyer_offer` returned
+27. `20261127050021_farmess_offer_fix_and_current_price_ingest`: `create_buyer_offer` returned
     `offers.terms` without a cast, which made every buyer offer fail (fixed with `::text`);
     `ingest_market_observations` takes `p_source` (`history` or `current`) so today's reports keep
     the link of the current-day resource
+28. `20261203212751_farmess_shared_transport_trip_loads`: `transport_trip_loads(p_listing_ids)`
+    tells a signed-in user how many farmers and how much weight have an open request for each
+    transport listing and date. Totals only, never a name or a single farmer's load; not callable
+    signed out (see [SHARED_TRANSPORT.md](./SHARED_TRANSPORT.md))
 
 Before changing schema, link the Supabase CLI to the project, compare local and remote migration history, inspect the diff and apply only reviewed migrations. Do not reset the live project or make untracked DDL edits directly.
 
-## Live data snapshot — 24 November 2026
+## Live data snapshot: 24 November 2026
 
 The latest row-count check found one profile but zero rows in `produce_lots`, `market_observations`, `service_listings`, `service_requests`, `logistics_recommendation_feedback`, `market_data_ingestion_runs`, `market_forecast_runs` and `market_forecast_points`.
 
@@ -121,7 +125,7 @@ The Supabase Free plan does not include leaked-password protection. Basic passwo
 
 ## Useful documents
 
-- `docs/ADMIN_DATA_STEWARD.md` — admin import and forecast review process.
-- `docs/EXTERNAL_INTEGRATIONS.md` — API-provider setup and secret configuration.
-- `docs/AUTHORIZATION_CONTRACT.md` and `docs/ROUTE_AUTHORIZATION_CONTRACT.md` — application role boundaries.
-- `docs/APP_INTEGRATION_STATUS.md` — feature and data readiness notes.
+- `docs/ADMIN_DATA_STEWARD.md`: admin import and forecast review process.
+- `docs/EXTERNAL_INTEGRATIONS.md`: API-provider setup and secret configuration.
+- `docs/AUTHORIZATION_CONTRACT.md` and `docs/ROUTE_AUTHORIZATION_CONTRACT.md`: application role boundaries.
+- `docs/APP_INTEGRATION_STATUS.md`: feature and data readiness notes.

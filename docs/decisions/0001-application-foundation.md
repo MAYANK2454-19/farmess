@@ -1,4 +1,4 @@
-# ADR 0001 — Initial application foundation
+# ADR 0001: Initial application foundation
 
 - **Date:** 2026-11-22
 - **Status:** Accepted for the initial build

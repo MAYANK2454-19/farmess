@@ -84,7 +84,10 @@ export function toRatingSummary(average: unknown, count: unknown): RatingSummary
 
 export function formatRating(summary: RatingSummary | null | undefined): string {
   if (!summary || summary.count <= 0 || summary.average === null) return "No ratings yet";
-  return `${summary.average.toFixed(1)} out of 5 (${summary.count} rating${summary.count === 1 ? "" : "s"})`;
+  const average = summary.average.toFixed(1);
+  return summary.count === 1
+    ? `${average} out of 5 (1 rating)`
+    : `${average} out of 5 (${summary.count} ratings)`;
 }
 
 /** A rating of 3.5 is treated as neither good nor bad. */

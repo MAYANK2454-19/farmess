@@ -7,7 +7,7 @@ import styles from "./market-summary-panel.module.css";
 type Props = { records: MarketPriceRecord[] };
 
 function formatPrice(value: number | null): string {
-  if (value === null) return "—";
+  if (value === null) return "-";
   return new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 2,
   }).format(value);

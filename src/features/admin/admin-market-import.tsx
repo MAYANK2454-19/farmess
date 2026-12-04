@@ -259,7 +259,7 @@ export function AdminMarketImport({
                     <td>
                       <code>{JSON.stringify(run.request_filters)}</code>
                     </td>
-                    <td>{run.error_message ?? "—"}</td>
+                    <td>{run.error_message ?? "-"}</td>
                   </tr>
                 ))}
               </tbody>

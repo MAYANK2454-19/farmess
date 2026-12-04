@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Database } from "@/lib/supabase/database.types";
 import { ContactCard, type CounterpartyContact } from "@/features/contacts/contact-card";
 import { RateForm } from "@/features/ratings/rate-form";
 import { RatingBadge } from "@/features/ratings/rating-badge";
 import type { RatingSummary } from "@/features/ratings/rating";
+import { toKg, tripShare, type TripLoad } from "./shared-trip";
 
 type Listing = Pick<
   Database["public"]["Tables"]["service_listings"]["Row"],
@@ -69,13 +70,83 @@ function formatPrice(value: number | null, basis: string) {
   return `${amount} · ${basis.replaceAll("_", " ")}`;
 }
 
+const rupees = (paise: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(paise / 100);
+
+/** Weights are said in quintal, the unit mandis and farmers use. */
+const quintals = (kg: number) => String(Math.round(kg) / 100);
+
+/**
+ * What sharing a vehicle means for one farmer's request: who else is on the
+ * trip, whether the load fits, and their part of the price. Each sentence is
+ * one piece of text so that it is translated whole.
+ */
+function shareSentences(
+  listing: Listing,
+  date: string,
+  mineKg: number | null,
+  others: { kg: number; farmers: number },
+): { text: string; over: boolean }[] {
+  const lines: { text: string; over: boolean }[] = [];
+  const day = formatDate(date);
+  if (others.farmers === 0) {
+    lines.push({
+      text: `You would be the first on ${day}. Other farmers can join the same trip, and a price for the whole trip is then shared by weight.`,
+      over: false,
+    });
+  } else if (mineKg === null) {
+    lines.push({
+      text: `${others.farmers} farmer(s) have already asked for this vehicle on ${day}, ${quintals(others.kg)} quintal in all. Enter your quantity to see your part of the cost.`,
+      over: false,
+    });
+  }
+  if (mineKg === null) return lines;
+
+  const share = tripShare(listing, mineKg, others);
+  if (others.farmers > 0) {
+    const alone = share.aloneCostPaise;
+    const cost = share.costPaise;
+    lines.push({
+      text:
+        share.basis === "trip_price" && cost !== null && alone !== null
+          ? `${others.farmers} other farmer(s) have asked for this vehicle on ${day}. Shared by weight, your part of the ${rupees(alone)} trip would be about ${rupees(cost)}.`
+          : share.basis === "per_km" && cost !== null && alone !== null
+            ? `${others.farmers} other farmer(s) have asked for this vehicle on ${day}. Shared by weight, your part of the ${rupees(alone)} a km rate would be about ${rupees(cost)} a km.`
+            : share.basis === "by_weight" && cost !== null
+              ? `${others.farmers} other farmer(s) have asked for this vehicle on ${day}. At the listed rate your ${quintals(mineKg)} quintal would cost about ${rupees(cost)}.`
+              : `${others.farmers} other farmer(s) have asked for this vehicle on ${day}. The operator quotes the price, so ask for a shared quote in your message.`,
+      over: false,
+    });
+  }
+  if (share.fits === false && share.capacityKg !== null) {
+    lines.push({
+      text: `Together that is ${quintals(share.totalKg)} quintal, more than the ${quintals(share.capacityKg)} quintal this vehicle carries. Ask for less or choose another date.`,
+      over: true,
+    });
+  } else if (share.freeKg !== null && others.farmers > 0) {
+    lines.push({
+      text: `After your load ${quintals(share.freeKg)} quintal would still be free.`,
+      over: false,
+    });
+  }
+  return lines;
+}
+
 function ListingCard({
   listing,
+  loads,
   onRequested,
 }: {
   listing: Listing;
+  /** Open trips on this listing, or null when shared-trip details are not available. */
+  loads: TripLoad[] | null;
   onRequested: (request: ServiceRequest) => void;
 }) {
+  const details = useRef<HTMLDetailsElement>(null);
   const [originArea, setOriginArea] = useState("");
   const [destinationArea, setDestinationArea] = useState(listing.destination_area ?? "");
   const [date, setDate] = useState("");
@@ -137,6 +208,23 @@ function ListingCard({
     }
   }
 
+  const shared = listing.service_type === "transport" && loads !== null;
+  const capacityKg = toKg(listing.capacity_quantity, listing.capacity_unit);
+  const onDate = loads?.find((load) => load.date === date) ?? null;
+  const mineKg = toKg(quantity.trim() ? Number(quantity) : null, unit);
+  const sentences =
+    shared && date
+      ? shareSentences(listing, date, mineKg, {
+          kg: onDate?.requestedKg ?? 0,
+          farmers: onDate?.farmers ?? 0,
+        })
+      : [];
+
+  function joinTrip(tripDate: string) {
+    setDate(tripDate);
+    if (details.current) details.current.open = true;
+  }
+
   return (
     <article className="service-listing">
       <div className="service-listing-heading">
@@ -174,12 +262,46 @@ function ListingCard({
         )}
       </div>
 
+      {shared ? (
+        <div className="shared-trips">
+          <h4>Share this vehicle with other farmers</h4>
+          {loads.length === 0 ? (
+            <p className="form-help">
+              Nobody has asked for a date yet. Ask for one below: other farmers can then join the
+              same trip, and a price for the whole trip is shared by weight.
+            </p>
+          ) : (
+            <ul className="shared-trip-list">
+              {loads.map((load) => {
+                const freeKg = capacityKg === null ? null : capacityKg - load.requestedKg;
+                return (
+                  <li className="shared-trip-row" key={load.date}>
+                    <span>
+                      <strong>{formatDate(load.date)}</strong>
+                      {` · ${load.farmers} farmer(s) · ${quintals(load.requestedKg)} quintal asked`}
+                      {freeKg === null
+                        ? ""
+                        : freeKg > 0
+                          ? ` · ${quintals(freeKg)} quintal free`
+                          : " · full"}
+                    </span>
+                    <button type="button" className="text-link" onClick={() => joinTrip(load.date)}>
+                      Join this trip
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      ) : null}
+
       {sent ? (
         <p className="form-success service-sent" role="status">
           Request sent. You can follow its status under “My requests”.
         </p>
       ) : (
-        <details className="service-request-details">
+        <details className="service-request-details" ref={details}>
           <summary>Request this service</summary>
           <form className="service-request-form" onSubmit={submit}>
             <label className="form-field">
@@ -244,6 +366,15 @@ function ListingCard({
                 placeholder="Share details the provider needs to assess your request"
               />
             </label>
+            {sentences.map((sentence) => (
+              <p
+                className={"shared-trip-note service-message" + (sentence.over ? " over" : "")}
+                key={sentence.text}
+                role="status"
+              >
+                {sentence.text}
+              </p>
+            ))}
             {error ? (
               <p className="form-alert" role="alert">
                 {error}
@@ -266,6 +397,19 @@ export function ServiceRequestBoard() {
   const [error, setError] = useState("");
   const [cancelConfirmId, setCancelConfirmId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  /** How full each shared trip is; null when the server cannot say. */
+  const [tripLoads, setTripLoads] = useState<TripLoad[] | null>(null);
+
+  /** After a request is sent or cancelled the trips are counted again. */
+  async function refreshTripLoads() {
+    try {
+      const response = await fetch("/api/service-requests", { cache: "no-store" });
+      const result = (await response.json()) as { trip_loads?: TripLoad[] | null };
+      if (response.ok) setTripLoads(result.trip_loads ?? null);
+    } catch {
+      // The figures shown stay as they were.
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -275,6 +419,7 @@ export function ServiceRequestBoard() {
         const result = (await response.json()) as {
           listings?: Listing[];
           requests?: ServiceRequest[];
+          trip_loads?: TripLoad[] | null;
           error?: string;
         };
         if (!response.ok) {
@@ -283,6 +428,7 @@ export function ServiceRequestBoard() {
         if (active) {
           setListings(result.listings ?? []);
           setRequests(result.requests ?? []);
+          setTripLoads(result.trip_loads ?? null);
         }
       })
       .catch((loadError: unknown) => {
@@ -303,10 +449,35 @@ export function ServiceRequestBoard() {
 
   function addRequest(request: ServiceRequest) {
     setRequests((current) => [request, ...current]);
+    void refreshTripLoads();
   }
 
   const listingTitle = (id: string) =>
     listings.find((listing) => listing.id === id)?.title ?? "Service listing";
+
+  /** What a farmer is told about sharing the trip their open request is on. */
+  function tripLine(request: ServiceRequest): string | null {
+    if (!tripLoads || !request.requested_date) return null;
+    if (request.status !== "pending" && request.status !== "accepted") return null;
+    const listing = listings.find((item) => item.id === request.listing_id);
+    if (!listing || listing.service_type !== "transport") return null;
+    const load = tripLoads.find(
+      (item) => item.listingId === request.listing_id && item.date === request.requested_date,
+    );
+    const mineKg = toKg(request.requested_quantity, request.unit);
+    if (!load || mineKg === null) return null;
+    const day = formatDate(request.requested_date);
+    if (load.farmers <= 1) {
+      return `Nobody else has joined your trip on ${day} yet. If another farmer does, a price for the whole trip is shared by weight.`;
+    }
+    const share = tripShare(listing, mineKg, {
+      kg: Math.max(0, load.requestedKg - mineKg),
+      farmers: load.farmers - 1,
+    });
+    return share.basis === "trip_price" && share.costPaise !== null && share.aloneCostPaise !== null
+      ? `Shared trip on ${day}: ${load.farmers} farmers, ${quintals(load.requestedKg)} quintal in all. Your part of the ${rupees(share.aloneCostPaise)} trip is about ${rupees(share.costPaise)} if everyone who asked travels.`
+      : `Shared trip on ${day}: ${load.farmers} farmers, ${quintals(load.requestedKg)} quintal in all.`;
+  }
 
   async function cancelRequest(id: string) {
     setCancellingId(id);
@@ -331,6 +502,7 @@ export function ServiceRequestBoard() {
         current.map((item) => (item.id === id ? { ...item, status: "cancelled" } : item)),
       );
       setCancelConfirmId(null);
+      void refreshTripLoads();
     } catch (cancelError) {
       setError(
         cancelError instanceof Error
@@ -376,7 +548,18 @@ export function ServiceRequestBoard() {
         ) : (
           <div className="service-list">
             {listings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} onRequested={addRequest} />
+              <ListingCard
+                key={listing.id}
+                listing={listing}
+                loads={
+                  tripLoads
+                    ? tripLoads
+                        .filter((load) => load.listingId === listing.id)
+                        .sort((a, b) => a.date.localeCompare(b.date))
+                    : null
+                }
+                onRequested={addRequest}
+              />
             ))}
           </div>
         )}
@@ -411,6 +594,9 @@ export function ServiceRequestBoard() {
                   <time dateTime={request.created_at}>
                     Requested {formatDate(request.created_at.slice(0, 10))}
                   </time>
+                  {tripLine(request) ? (
+                    <span className="shared-trip-note">{tripLine(request)}</span>
+                  ) : null}
                 </div>
                 <span className={"produce-status produce-status-" + request.status}>
                   {request.status}

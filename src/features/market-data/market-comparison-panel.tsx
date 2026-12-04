@@ -109,7 +109,7 @@ export function MarketComparisonPanel({ records }: Props) {
                           </span>
                           {index === 0 && <span className={styles.lowest}>Lowest reported</span>}
                         </td>
-                        <td>{[market.district, market.state].filter(Boolean).join(", ") || "—"}</td>
+                        <td>{[market.district, market.state].filter(Boolean).join(", ") || "-"}</td>
                         <td className={styles.price}>₹{formatPrice(market.averageModalPrice)}</td>
                         <td>{market.observationCount}</td>
                       </tr>

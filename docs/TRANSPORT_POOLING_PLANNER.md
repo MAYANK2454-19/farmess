@@ -1,4 +1,4 @@
-# Transport pooling planner — isolated feature slice
+# Transport pooling planner: isolated feature slice
 
 Branch: `feat/transport-pooling-planner`
 
