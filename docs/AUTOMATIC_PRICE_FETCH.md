@@ -10,8 +10,13 @@ state in advance.
 | Action                                         | Area used                                    |
 | ---------------------------------------------- | -------------------------------------------- |
 | Searching on **Market Prices** (farmer, buyer) | The state and district chosen in the filters |
+| Searching on the public page `/markets`        | The same, once visitors are let in (below)   |
 | Saving a produce lot                           | The farmer's profile state and district      |
 | Posting a buyer requirement                    | The buyer's profile state and district       |
+
+A fetch starts when something is missing, and also when nothing looks missing but the last finished
+fetch for that crop and area is more than 3 hours old. The dates alone cannot say that nothing is
+missing; the next section says why.
 
 Opening Market Prices without filters starts from the area saved in the profile, so the person
 only types the crop. What they type is matched to the source's spelling first
@@ -25,8 +30,9 @@ so "tomatoes", "bhindi" or "PADDY" become `Tomato`, `Bhindi(Ladies Finger)` and
    commodities"), saved under that resource's link. The live search also keeps the reports it
    just showed.
 2. **History** from the "Variety-wise daily market prices" resource, newest first: 12 months
-   for a district, 4 months when only a state is known. A later run first tops up the days newer
-   than what is saved, then continues further back from where the earlier run stopped.
+   for a district, 4 months when only a state is known. A later run reads the last 90 days again
+   (see below), then continues further back from where the earlier run stopped if older days
+   were never reached.
 3. **District weather** for every district where the crop is reported (see
    [WEATHER_PRICE_FORECAST.md](./WEATHER_PRICE_FORECAST.md)).
 
@@ -35,6 +41,41 @@ shown instead, and the screen says so.
 
 The newest rows are saved first, about eight seconds after a fetch starts, so the latest prices
 are on the page long before the whole year has been read.
+
+## Reports arrive late (the 22 September problem)
+
+During the final presentation on 4 Dec 2026 a search for potato in Rajouri showed prices only up to
+22 September, while data.gov.in already listed 20 later report days for the same mandi, up to
+3 December. Three things had combined:
+
+1. **data.gov.in adds reports late.** When Rajouri was fetched on 26 November, 22 September really
+   was the newest potato report the source had. The reports for 29 September, October and November
+   were added afterwards. So "the newest saved date" says nothing about the days before it.
+2. **A refresh only looked forward.** A later run read the days newer than the newest saved date
+   and then jumped past the saved rows. A report added late for an earlier day, or for another
+   mandi of the same area, was never read. And an area was called up to date as soon as any one
+   of its mandis had a recent report, so a state or district with one busy mandi was not read
+   again at all.
+3. **A visitor could not start a fetch.** The public page drew its trend from whatever had been
+   saved by the last member who looked that crop up.
+
+What changed:
+
+- **Every refresh reads the last 90 days again** from the top of the source's list
+  (`RECHECK_DAYS` in `history-import.ts`), back to the newest saved date when that is older
+  still. Rows already saved are simply written again with the same values. With the project's own
+  key this is one request for a district. Run against the source on 4 Dec, the new plan brought in
+  all 20 missing Rajouri report days in one request.
+- **A crop and area is read again every 3 hours** when someone looks it up, even when no gap
+  shows in the dates (`REFRESH_AFTER_SECONDS`). The claim in the database enforces the spacing.
+- **While older days are still to be read, the recheck uses at most half of a run's rows and
+  time**, so a whole state does not spend every run on its newest rows. A recheck that hits the
+  limit of one run still counts as done; the next refresh reads the newest rows again.
+- **The mandi price index does not wait for any of this.** It is read from data.gov.in at the
+  moment it is asked for ([MANDI_PRICE_INDEX.md](./MANDI_PRICE_INDEX.md)), so the latest price of
+  every mandi is on the page whatever has or has not been saved.
+- **A visitor's search can start a fetch**, once the database lets the public role call the three
+  import functions. Until that grant is applied a visitor is told that signing in fetches the rest.
 
 ## How data.gov.in matches names
 
@@ -197,7 +238,7 @@ What the scans showed beyond spellings:
   fetch cannot start alongside it; it is used only if the district turns out to have no mandi.
 - **"Slow down" answers are waited out.** When data.gov.in answers HTTP 429, the fetch waits
   5, 10, 20, 30, 45 and 60 seconds between tries (about three minutes in all) before giving up.
-- **Retries are spaced out** by outcome: complete 6 hours, stopped at the time limit 1 minute,
+- **Retries are spaced out** by outcome: complete 3 hours, stopped at the time limit 1 minute,
   rate-limited 3 minutes, source unreachable 5 minutes, could not save 15 minutes, nothing at
   the source 24 hours.
 - **Progress is saved as it arrives**, so a rate limit or the 300-second function limit never
@@ -206,8 +247,15 @@ What the scans showed beyond spellings:
 - Every save writes an audit row to `market_data_ingestion_runs`
   (source "OGD India / AGMARKNET (automatic)"), visible to admins.
 
-The fetch runs after the response has been sent (`after()` in the route handler), using the
-person's own sign-in token; row-level security applies as for any of their requests.
+- **Visitors are limited.** A visitor's fetch runs for at most 90 seconds, saves no weather, and
+  one server instance lets visitors start at most 40 fetches an hour, one visitor 6 in ten minutes
+  (told apart by a hash of the network address that is kept in memory only).
+
+The fetch runs after the response has been sent (`after()` in the route handler). A member's runs
+with their own sign-in token, and row-level security applies as for any of their requests. A
+visitor's runs with no sign-in: the import functions refuse every call that does not carry the
+server's token, so opening them to the public role lets the Farmess server work for a visitor and
+lets nobody else do anything.
 
 ## What the person sees
 
@@ -224,6 +272,8 @@ It says what is actually happening, never just "fetching":
 | The fetch stopped at its time limit             | How many reports are saved and that it carries on in about a minute        |
 | Nothing at the source for the crop in the state | That data.gov.in has no reports for it in the last four months             |
 | The page has been open for 20 minutes           | How many reports are saved; the rest is fetched the next time it is opened |
+| Nothing is missing, the area is read again      | That data.gov.in is being checked for newer reports                        |
+| A visitor's fetch cannot be started             | That the newest reports may not be saved yet and signing in fetches them   |
 
 The reply of `ensure` carries this in `runs` (`running`, `rate_limited`, `no_data`, …, with
 `retryInSeconds` and `slowedDown`). It is what the answering server instance remembers about
@@ -239,7 +289,8 @@ truth for what may start.
 - `src/features/market-data/fetch-progress.ts`: what the panel says and when it asks again
   (tested).
 - `src/lib/location/india.ts`: district-name matching and the checked source names (tested).
-- `src/lib/market-data/history-import.ts`: shared with the admin import.
+- `src/lib/market-data/history-import.ts`: what a refresh reads (the 90-day recheck, then older
+  days); shared with the admin import (tested).
 - `src/app/api/market-history/ensure/route.ts`: status and trigger.
 - `supabase/migrations/20261127023511_farmess_auto_import_weather_ratings_sessions.sql` and
   `20261127050021_farmess_offer_fix_and_current_price_ingest.sql`: database functions.
@@ -254,3 +305,17 @@ need more than one run. With a personal key from data.gov.in → My Account in
 `DATA_GOV_IN_API_KEY` (Vercel and `.env.local`), each request returns far more rows and the same
 fetch takes seconds. The live search of today's prices also shows at most 10 rows on the sample
 key.
+
+The project has used its own key since 4 Dec 2026. Measured that day with it:
+
+| What was asked for                                  | Sample key         | Own key                        |
+| --------------------------------------------------- | ------------------ | ------------------------------ |
+| Today's reports, one request                        | 10 of 243          | all 243                        |
+| Rows in one history request                         | 10                 | 1,000                          |
+| A year of tomato history, Jammu district (199 kept) | about 100 requests | 1 request, 1.7 seconds         |
+| A year of tomato history, Jammu and Kashmir (1,251) | about 200 requests | 2 requests, 3.6 seconds        |
+| Live search without filters, on the live site       | 10 rows, 7 mandis  | 100 rows, 48 mandis, 15 states |
+
+A changed variable in Vercel reaches the live site only with a new deployment: the key was saved
+at 8:58 am and took effect with the redeploy at 9:09 am. Early in the day only some mandis have
+reported (243 rows at 9 am), so a morning search shows fewer rows than an evening one.

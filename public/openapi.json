@@ -364,6 +364,47 @@
         "description": "The commodity name is matched to the source's spelling before searching (\"bhindi\" -> \"Bhindi(Ladies Finger)\"), and the state and district are asked for under the names data.gov.in uses (\"Chattisgarh\", \"NCT of Delhi\", \"East Champaran/ Motihari\"). A state of the list, a listed commodity and a district are matched exactly, so \"Uttar Pradesh\" no longer brings rows of Madhya Pradesh, nor \"Bitter gourd\" other gourds; an unlisted commodity and the market name are matched by words. When a district's exact name finds nothing, its rows are looked for under another spelling (\"Farukhabad\" for Farrukhabad), never a similar neighbour's. For a signed-in caller the reports returned are also saved, in the background, so today's prices appear in trends and forecasts."
       }
     },
+    "/api/market-index": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Mandi price index: the latest reported price of a crop at every mandi of a state, nearest first",
+        "description": "Open to everyone; no sign-in. For one crop in one state, returns each mandi's latest report from the last 30 days with the lowest, usual (modal) and highest price in rupees per quintal. It is read from data.gov.in when it is asked for: the newest 1,000 rows of the daily history list for the crop and state, and today's list, filled in from the reports Farmess has saved (which also stand in, with `live` false, when the source cannot be read). A mandi's renamed listings are joined and only its latest day is used; when several varieties were reported that day the range covers all of them and the usual price is the average of their modal prices. `summary` compares the mandis that reported within 7 days of the newest report: `mandis`, `newestDate`, `lowest`, `highest`, `averageModal`, `highestModal` and `lowestModal` (market, district, modal). Each mandi carries `versusAverage`, its modal price against that average in percent. When a `district` is given, its own mandis come first (`sameDistrict`) and the others follow by `distanceKm`: the road distance between district centres from the routing service (`distanceKind` is `road`), or the straight line plus 30% when no route is known (`estimate`), to the nearest 5 km. District centres come from saved weather or OpenStreetMap, one lookup a second; while some are still being placed `distancesPending` is true and the page asks again. Readings of the source are cached for 15 minutes for each crop and state and capped at 20 new readings a minute for each server instance. The page works out costs and what is left after them in the browser; nothing about a person's load is sent to the server.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "crop",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Potato"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Jammu and Kashmir"
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Rajouri"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`status` is `ok`, `no_reports` (no mandi reported the crop in the last 30 days), `choose_crop` or `choose_state`. With `ok`: crop, state, district, retrievedAt, live, summary, mandis [{key, market, district, districtName, date, ageDays, lowest, modal, highest, varieties, source (today, history or saved), sameDistrict, distanceKm, distanceKind, versusAverage}], olderMandis, distancesFrom, distancesPending, sourceName and sourceUrl"
+          }
+        }
+      }
+    },
     "/api/market-decisions": {
       "get": {
         "tags": ["Farmer"],
@@ -451,7 +492,7 @@
             "$ref": "#/components/responses/Unavailable"
           }
         },
-        "description": "Uses saved market_observations; renamed listings of one mandi are joined. The crop name is matched to the source's spelling (\"tomatoes\" -> \"Tomato\"). The requested district is matched to the district names in the saved reports (data.gov.in writes East Champaran as \"East Champaran/ Motihari\"; a name is used only when it fits the requested district better than any other district of the state) and `area.sourceDistrict` gives that name when it differs. If no mandi in the requested district reports the crop, mandis elsewhere in the state are returned and `area.widened` is true. Returns `result` (statistical model on this mandi: forecast, trend_only or insufficient_history), `ml` (gradient-boosted trees pooled across all saved crops and mandis in the state) and `weather` (gradient-boosted trees over every mandi of this crop in the state with each district's rain and temperature from Open-Meteo; includes dry / as-forecast / heavy-rain scenario prices), plus `weatherOutlook` (next 7 days for the mandi's district). Each forecast is returned only when it beats the \"price stays the same\" baseline on recent reports it never saw; the weather model is tested with weather known on the forecast day only. When market is omitted, the mandi still reporting with the most saved report days is used.",
+        "description": "Uses saved market_observations; renamed listings of one mandi are joined. The crop name is matched to the source's spelling (\"tomatoes\" -> \"Tomato\"). The requested district is matched to the district names in the saved reports (data.gov.in writes East Champaran as \"East Champaran/ Motihari\"; a name is used only when it fits the requested district better than any other district of the state) and `area.sourceDistrict` gives that name when it differs. If no mandi in the requested district reports the crop, mandis elsewhere in the state are returned and `area.widened` is true. Returns `result` (statistical model on this mandi: forecast, trend_only or insufficient_history), `ml` (gradient-boosted trees pooled across all saved crops and mandis in the state) and `weather` (gradient-boosted trees over every mandi of this crop in the state with each district's rain and temperature from Open-Meteo; includes dry / as-forecast / heavy-rain scenario prices). The week's weather for the mandi's district is read from `/api/weather/outlook`. Each forecast is returned only when it beats the \"price stays the same\" baseline on recent reports it never saw; the weather model is tested with weather known on the forecast day only. When market is omitted, the mandi still reporting with the most saved report days is used.",
         "parameters": [
           {
             "name": "crop",
@@ -834,7 +875,7 @@
     "/api/weather/forecast": {
       "get": {
         "tags": ["Logistics"],
-        "summary": "Weather snapshot and next-6-hour rain probability for a farmer-selected locality (Open-Meteo)",
+        "summary": "Weather now, the next-6-hour rain probability and the coming 7 days for a farmer-selected locality (Open-Meteo)",
         "parameters": [
           {
             "name": "lat",
@@ -855,7 +896,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Weather context with attribution"
+            "description": "Current conditions, `nextSixHoursMaximumPrecipitationProbabilityPercent` and `outlook` (seven days with rain, chance of rain, temperatures and a word for the sky), with attribution"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -871,6 +912,43 @@
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/weather/outlook": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Weather for the next 7 days in a district, shown beside mandi prices (Open-Meteo)",
+        "description": "Open to everyone; no sign-in. The district must be one on Farmess's own list for the state (a name as data.gov.in writes it, such as \"Munghair\", is matched to the usual one). Returns `outlook`: `days` (date, rainMm, rainChance, tmaxC, tminC, condition) for today and the next six days, `rainTotalMm`, `wetDays` (days with 2.5 mm or more), `firstWetDate`, `wettest`, `hottestC` and `coldestC`. The forecast is for the district centre and is context for planning, not a guarantee for one field. It does not depend on a price forecast being available for the district.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`status` is `available` with `outlook`, `unavailable` when the forecast could not be read, or `weather_disabled`"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "The district is not on the list for that state"
           }
         }
       }
@@ -1798,8 +1876,8 @@
     "/api/market-history/ensure": {
       "post": {
         "tags": ["Market data"],
-        "summary": "Make sure Farmess has a crop's prices for an area; starts a background fetch from data.gov.in when something is missing",
-        "description": "Any signed-in account. Reports what is saved for the crop in the district (or the state when no district is given or the district has no reports) and, when today's reports, newer days or older history are missing, starts fetching them in the background: today's reports from the current-day resource, up to 12 months of history for a district (4 months for a whole state), then the weather of the districts where the crop is reported. The district is asked for under the name data.gov.in uses for it (\"East Champaran/ Motihari\" for East Champaran), taken from saved reports and a checked list; a district the source lists under two names is fetched under both. If the source has no mandi in the district for the crop, the state is fetched instead. The newest rows are saved within seconds and the rest as they arrive. One fetch runs per crop and area at a time; when the source answers \"slow down\" (HTTP 429) the fetch keeps trying for about three minutes, and later attempts are spaced out (complete: 6 h, stopped at the time limit: 1 min, rate-limited: 3 min, source unreachable: 5 min, nothing at the source: 24 h). Rows are validated and written by a database function that only the server can call. Safe to call repeatedly; the forecast panel polls it while a fetch is running or about to be retried.",
+        "summary": "Make sure Farmess has a crop's prices for an area; starts a background fetch from data.gov.in when something is missing or the last fetch is some hours old",
+        "description": "Open to everyone; a signed-in member's fetch runs under their own sign-in, a visitor's with no sign-in. Reports what is saved for the crop in the district (or the state when no district is given or the district has no reports) and starts a background fetch when today's reports, newer days or older history are missing, and also when nothing looks missing but the last finished fetch for that crop and area is more than 3 hours old (`reason` is then `refresh`). A fetch reads today's reports from the current-day resource and up to 12 months of history for a district (4 months for a whole state); for a member it then fetches the weather of the districts where the crop is reported. data.gov.in adds reports late (a mandi's prices for a day can appear weeks afterwards), so every fetch reads the last 90 days again from the top of the source's list instead of starting at the newest saved date; while older days are still to be read the recheck uses at most half of the run. The district is asked for under the name data.gov.in uses for it (\"East Champaran/ Motihari\" for East Champaran), taken from saved reports and a checked list; a district the source lists under two names is fetched under both. If the source has no mandi in the district for the crop, the state is fetched instead. The newest rows are saved within seconds and the rest as they arrive. One fetch runs per crop and area at a time; when the source answers \"slow down\" (HTTP 429) the fetch keeps trying for about three minutes, and later attempts are spaced out (complete: 3 h, stopped at the time limit: 1 min, rate-limited: 3 min, source unreachable: 5 min, nothing at the source: 24 h). Rows are validated and written by database functions that accept nothing without the server's own token. A visitor's fetch needs those functions to be open to the public role; where they are not, or when a visitor has started too many fetches (40 an hour for each server instance, 6 in ten minutes for one visitor), `reason` is `sign_in` and nothing is started. A visitor's run is shorter (90 s) and saves no weather. Safe to call repeatedly; the forecast panel polls it while a fetch is running or about to be retried.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1833,18 +1911,16 @@
         },
         "responses": {
           "200": {
-            "description": "configured, crop (source spelling), state, district, sourceDistrict (the district as data.gov.in writes it, or null), scope (district or state), savedReports, newestDate, oldestDate, needed, reason (nothing_saved, newer_days, older_days, up_to_date, no_location, not_configured, unavailable), started, weatherStarted, and runs {district, state}: for each, null or {state (running, complete, partial, rate_limited, source_error, no_data, save_error), saved, retryInSeconds, slowedDown}. runs is what this server instance knows about the latest fetch and may be null on another instance."
+            "description": "configured, crop (source spelling), state, district, sourceDistrict (the district as data.gov.in writes it, or null), scope (district or state), savedReports, newestDate, oldestDate, needed, reason (nothing_saved, newer_days, older_days, refresh, up_to_date, sign_in, no_location, not_configured, unavailable), started, weatherStarted, and runs {district, state}: for each, null or {state (running, complete, partial, rate_limited, source_error, no_data, save_error), saved, retryInSeconds, slowedDown}. runs is what this server instance knows about the latest fetch and may be null on another instance."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "403": {
             "$ref": "#/components/responses/Forbidden"
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/sales": {

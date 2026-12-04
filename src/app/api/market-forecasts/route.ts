@@ -11,11 +11,10 @@ import {
   type WeatherForecastResult,
   type WeatherSeries,
 } from "@/lib/market-data/weather-forecast";
-import { indexWeather, weatherDayNumber, type WeatherIndex } from "@/lib/weather/daily";
+import { indexWeather, type WeatherIndex } from "@/lib/weather/daily";
 import {
   loadSavedWeather,
   loadWeatherOutlook,
-  todayInIndia,
   weatherIsEnabled,
   weatherKey,
 } from "@/lib/weather/district-weather";
@@ -42,13 +41,6 @@ type Row = {
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 type WeatherAnswer = WeatherForecastResult | { status: "unavailable"; reason: string };
-
-type WeatherOutlook = {
-  district: string;
-  source: "Open-Meteo";
-  days: { date: string; rainMm: number | null; tmaxC: number | null; tminC: number | null }[];
-  rainNext7Mm: number | null;
-};
 
 function limitedText(params: URLSearchParams, key: string, max: number) {
   const value = params.get(key)?.trim() || null;
@@ -254,7 +246,6 @@ async function handleGET(request: NextRequest) {
   // Pooled machine-learning forecast (cached; retrained when new prices arrive).
   let ml: MlForecastResult | { status: "unavailable" } = { status: "unavailable" };
   let weather: WeatherAnswer = { status: "unavailable", reason: "not_evaluated" };
-  let weatherOutlook: WeatherOutlook | null = null;
   // Same rules as the statistical model: never forecast from out-of-date prices,
   // nor from the few reports since a mandi started reporting again.
   const held = result.status === "trend_only" && result.reason !== "no_skill";
@@ -348,31 +339,8 @@ async function handleGET(request: NextRequest) {
           }
         }
 
-        if (outlookRows) {
-          const todayDay = weatherDayNumber(todayInIndia());
-          const days = outlookRows
-            .filter((row) => {
-              const day = weatherDayNumber(row.date);
-              return day >= todayDay && day < todayDay + 7;
-            })
-            .map((row) => ({
-              date: row.date,
-              rainMm: row.rainMm,
-              tmaxC: row.tmaxC,
-              tminC: row.tminC,
-            }));
-          const rain = days
-            .map((day) => day.rainMm)
-            .filter((value): value is number => value !== null);
-          weatherOutlook = {
-            district: targetDistrict,
-            source: "Open-Meteo",
-            days,
-            rainNext7Mm: rain.length
-              ? Math.round(rain.reduce((sum, value) => sum + value, 0) * 10) / 10
-              : null,
-          };
-        }
+        // The week's weather itself is shown from /api/weather/outlook, for every
+        // district, whether or not a price model can be run here.
       }
     }
   }
@@ -392,7 +360,6 @@ async function handleGET(request: NextRequest) {
       result,
       ml,
       weather,
-      weatherOutlook,
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

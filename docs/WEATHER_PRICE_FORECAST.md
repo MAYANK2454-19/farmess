@@ -7,6 +7,33 @@ baseline and shows each one only if it beats that baseline on recent reports it 
 2. gradient-boosted trees pooled across every crop and mandi in the state (`ml-forecast.ts`);
 3. **gradient-boosted trees with district weather** (`weather-forecast.ts`), described here.
 
+## The week's weather, for every district
+
+Separate from the price models, the price page shows the weather of the coming week for the
+district of the mandi on screen, or for the district chosen in the filters when no crop is chosen
+yet. It is open to everyone, like the prices, and does not wait for a price forecast: until
+4 Dec 2026 it was drawn only where a price model could run and weather had already been saved,
+which left it out of almost every search.
+
+- **What is shown.** Seven days from today: rain in mm, the highest chance of rain in the day,
+  maximum and minimum temperature and a word for the sky. Above them, one sentence on the rain
+  (how many days, how much, the wettest day) and one on the temperatures. Below them, what it
+  means for selling: move or cover produce before the first wet day, or take care in great heat.
+- **Rules.** A day with 2.5 mm or more counts as a rainy day (the India Meteorological
+  Department's definition) and is highlighted; 35.6 mm or more is called heavy rain. The word for
+  the day follows the amount of rain beside it, so a day never reads "Rain" next to "No rain".
+- **Where it comes from.** `GET /api/weather/outlook?state=&district=` reads the Open-Meteo
+  forecast for the district centre. The centre comes from weather already saved for the district,
+  otherwise from OpenStreetMap, asked one district at a time and remembered for a day. Only
+  districts on Farmess's own list are looked up. The forecast itself is kept for three hours.
+- **Beside transport and storage.** The farmer's "Weather near this search" panel shows the same
+  seven days for the chosen spot, under the current conditions.
+- **Code.** `src/lib/weather/outlook.ts` (the week and its totals, tested),
+  `src/features/weather/weather-outlook.tsx` (the block and its sentences),
+  `src/app/api/weather/outlook/route.ts`.
+
+It is a forecast for an area, not for one field, and the page says so.
+
 ## Inputs
 
 Trained on every mandi of the same crop in the state, each with the weather of its own district:

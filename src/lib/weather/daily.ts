@@ -11,6 +11,10 @@ export type DailyWeather = {
   rainMm: number | null;
   tmaxC: number | null;
   tminC: number | null;
+  /** Highest chance of rain in the day, 0 to 100. Forecast days only, when asked for. */
+  rainChance?: number | null;
+  /** WMO weather code for the day, when asked for. */
+  code?: number | null;
 };
 
 const MS_PER_DAY = 86_400_000;
@@ -41,6 +45,11 @@ export function parseOpenMeteoDaily(payload: unknown): DailyWeather[] {
   const rain = column("precipitation_sum");
   const tmax = column("temperature_2m_max");
   const tmin = column("temperature_2m_min");
+  // Asked for only by the outlook shown to people; the models do not use them.
+  const hasChance = Array.isArray(block.precipitation_probability_max);
+  const hasCode = Array.isArray(block.weather_code);
+  const chance = column("precipitation_probability_max");
+  const codes = column("weather_code");
   const rows: DailyWeather[] = [];
   times.forEach((time, i) => {
     if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(time)) return;
@@ -48,12 +57,22 @@ export function parseOpenMeteoDaily(payload: unknown): DailyWeather[] {
     const tmaxC = finite(tmax[i]);
     const tminC = finite(tmin[i]);
     if (rainMm === null && tmaxC === null && tminC === null) return;
-    rows.push({
+    const row: DailyWeather = {
       date: time,
       rainMm: rainMm !== null && rainMm >= 0 && rainMm <= 2000 ? rainMm : null,
       tmaxC: tmaxC !== null && tmaxC >= -60 && tmaxC <= 65 ? tmaxC : null,
       tminC: tminC !== null && tminC >= -70 && tminC <= 60 ? tminC : null,
-    });
+    };
+    if (hasChance) {
+      const value = finite(chance[i]);
+      row.rainChance = value !== null && value >= 0 && value <= 100 ? value : null;
+    }
+    if (hasCode) {
+      const value = finite(codes[i]);
+      row.code =
+        value !== null && Number.isInteger(value) && value >= 0 && value <= 99 ? value : null;
+    }
+    rows.push(row);
   });
   return rows;
 }

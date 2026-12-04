@@ -172,3 +172,41 @@ test("the page never keeps asking for more than twenty minutes", () => {
   assert.equal(view.nextCheckMs, null);
   assert.match(view.lines[0], /^12 reports for Bitter gourd in East Champaran are saved/);
 });
+
+test("a refresh is described as a check for newer reports", () => {
+  const view = fetchView(
+    {
+      ...base,
+      savedReports: 120,
+      reason: "refresh",
+      runs: { district: run("running"), state: null },
+    },
+    justNow,
+  );
+  assert.equal(view.phase, "fetching");
+  assert.match(
+    view.lines[0],
+    /^Checking data\.gov\.in for newer Bitter gourd reports for East Champaran/,
+  );
+});
+
+test("a refresh this page started is watched briefly when the answering server knows nothing of it", () => {
+  const status: FetchStatus = { ...base, savedReports: 120, needed: false, reason: "up_to_date" };
+  const watching = fetchView(status, { sinceBeganMs: 20_000, sinceStartedMs: 12_000 });
+  assert.deepEqual([watching.phase, watching.nextCheckMs], ["fetching", 8_000]);
+  const later = fetchView(status, { sinceBeganMs: 200_000, sinceStartedMs: 120_000 });
+  assert.equal(later.phase, "done");
+  // The server that ran it says it has finished: stop at once.
+  const finished = fetchView(
+    { ...status, runs: { district: run("complete"), state: null } },
+    { sinceBeganMs: 20_000, sinceStartedMs: 12_000 },
+  );
+  assert.equal(finished.phase, "done");
+});
+
+test("a visitor whose fetch cannot be started is pointed to signing in", () => {
+  const view = fetchView({ ...base, savedReports: 30, reason: "sign_in" }, justNow);
+  assert.deepEqual([view.phase, view.nextCheckMs, view.busy], ["paused", null, false]);
+  assert.match(view.lines[0], /Sign in and Farmess fetches them automatically/);
+  assert.deepEqual(fetchView({ ...base, reason: "sign_in" }, justNow).lines, []);
+});

@@ -5,6 +5,7 @@ import {
 import {
   fetchHistoryContinuing,
   historyRecordsToRows,
+  START_TOLERANCE_DAYS,
   type SavedCoverage,
 } from "./history-import.ts";
 import {
@@ -28,8 +29,13 @@ export const DISTRICT_MAX_RECORDS = 20_000;
 export const STATE_MAX_RECORDS = 4_000;
 /** New reports normally appear within a day or two (mandis close on some days). */
 const TOP_UP_AFTER_DAYS = 2;
-/** History counts as reaching the start when it gets within this many days of it. */
-const START_TOLERANCE_DAYS = 14;
+/**
+ * How long after a finished fetch the same crop and area is read again when
+ * someone looks it up. The dates alone cannot say that nothing is missing:
+ * data.gov.in adds reports late (see RECHECK_DAYS in history-import.ts), so a
+ * crop and area that looks up to date is still read again this often.
+ */
+export const REFRESH_AFTER_SECONDS = 3 * 3600;
 const FLUSH_ROWS = 400;
 const FLUSH_INTERVAL_MS = 30_000;
 /**
@@ -67,10 +73,16 @@ export function isoDaysBefore(today: string, days: number): string {
     .slice(0, 10);
 }
 
-export type ImportNeedReason = "nothing_saved" | "newer_days" | "older_days" | "up_to_date";
+export type ImportNeedReason =
+  "nothing_saved" | "newer_days" | "older_days" | "refresh" | "up_to_date";
 export type ImportNeed = { needed: boolean; reason: ImportNeedReason };
 
-/** Is anything missing for this crop and area, judged only from what is saved? */
+/**
+ * Is anything known to be missing for this crop and area, judged only from
+ * what is saved? "up_to_date" means no gap is visible in the dates, not that
+ * the source has nothing new: such an area is still read again once
+ * REFRESH_AFTER_SECONDS have passed (the reason is then "refresh").
+ */
 export function assessImportNeed(coverage: SavedCoverage, today: string, days: number): ImportNeed {
   if (coverage.savedCount <= 0 || !coverage.newestDate || !coverage.oldestDate) {
     return { needed: true, reason: "nothing_saved" };
@@ -91,7 +103,7 @@ export type ImportOutcome =
 export function retrySecondsFor(outcome: ImportOutcome): number {
   switch (outcome) {
     case "complete":
-      return 6 * 3600;
+      return REFRESH_AFTER_SECONDS;
     case "partial":
       // Stopped only because one run may not last longer: carry on almost at once.
       return 60;
@@ -112,6 +124,8 @@ export function outcomeFor(input: {
   saved: number;
   savedBefore: number;
   saveFailed: boolean;
+  /** True when the run only read the recent days again and nothing older was left to fetch. */
+  recheckOnly?: boolean;
 }): ImportOutcome {
   if (input.saveFailed) return "save_error";
   switch (input.stopReason) {
@@ -121,7 +135,9 @@ export function outcomeFor(input: {
       return "source_error";
     case "time_limit":
     case "max_records":
-      return "partial";
+      // A recheck that ran into the limit of one run still read the newest
+      // reports, and nothing is known to be missing: the next refresh will do.
+      return input.recheckOnly ? "complete" : "partial";
     case "reached_start_date":
     case "no_more_records":
       return input.saved === 0 && input.savedBefore === 0 ? "no_data" : "complete";
@@ -276,14 +292,17 @@ export async function runAutoImport(input: AutoImportInput): Promise<AutoImportR
     fromDate,
     input.coverage,
     input.deps,
+    input.today,
   );
   const stopNote =
     history.errorMessage ??
-    (history.stopReason === "time_limit"
-      ? "Stopped at the time limit; the next lookup continues further back."
-      : history.stopReason === "max_records"
-        ? "Stopped at the row limit for one run; the next lookup continues."
-        : null);
+    (history.recheckOnly && history.recheckLimited
+      ? "The newest reports were read again as far as one run allows."
+      : history.stopReason === "time_limit"
+        ? "Stopped at the time limit; the next lookup continues further back."
+        : history.stopReason === "max_records"
+          ? "Stopped at the row limit for one run; the next lookup continues."
+          : null);
   await flush(true, stopNote);
 
   const outcome = outcomeFor({
@@ -291,6 +310,7 @@ export async function runAutoImport(input: AutoImportInput): Promise<AutoImportR
     saved,
     savedBefore: input.coverage.savedCount,
     saveFailed,
+    recheckOnly: history.recheckOnly,
   });
   const note = saveFailed ? "Some rows could not be saved to the database." : stopNote;
 

@@ -69,6 +69,8 @@ const GIVE_UP_MS = 20 * 60_000;
 const QUICK_CHECK_MS = 5_000;
 const CHECK_MS = 8_000;
 const SLOW_CHECK_MS = 20_000;
+/** How long a refresh this page started is watched when the server no longer knows about it. */
+const REFRESH_WATCH_MS = 90_000;
 const SLOWED_DOWN =
   "data.gov.in has asked Farmess to slow down, so this is taking longer than usual. Farmess keeps trying.";
 
@@ -79,15 +81,48 @@ export function fetchView(status: FetchStatus, clock: FetchClock): FetchView {
     busy: false,
     nextCheckMs: null,
   });
-  if (!status.needed) return stop("done");
-  if (!status.configured) return stop("paused");
-
   const crop = status.crop;
   const state = status.state ?? "the state";
   const district = status.district;
   const saved = status.savedReports;
   /** The area the saved count belongs to. */
   const savedPlace = status.scope === "state" || !district ? state : district;
+  const refreshLine = (place: string) =>
+    `Checking data.gov.in for newer ${crop} reports for ${place}. This page updates by itself.`;
+
+  if (!status.needed) {
+    // Nothing is missing. If this page started a refresh a moment ago and the
+    // server that answered knows nothing about it, it may be running on
+    // another server: keep looking for a short while so its rows are shown.
+    const unknown = !status.runs?.district && !status.runs?.state;
+    if (
+      unknown &&
+      saved > 0 &&
+      clock.sinceStartedMs !== null &&
+      clock.sinceStartedMs < REFRESH_WATCH_MS
+    ) {
+      return {
+        phase: "fetching",
+        lines: [refreshLine(savedPlace)],
+        busy: true,
+        nextCheckMs: CHECK_MS,
+      };
+    }
+    return stop("done");
+  }
+  if (!status.configured) return stop("paused");
+  // A visitor whose fetch cannot be started here: a signed-in member's can.
+  if (status.reason === "sign_in") {
+    return stop(
+      "paused",
+      saved > 0
+        ? [
+            `The newest ${crop} reports for ${savedPlace} may not be saved here yet. Sign in and Farmess fetches them automatically.`,
+          ]
+        : [],
+    );
+  }
+  const refresh = status.reason === "refresh";
   const pausedLines =
     saved > 0
       ? [
@@ -112,7 +147,9 @@ export function fetchView(status: FetchStatus, clock: FetchClock): FetchView {
     const place = forDistrict && district ? district : state;
     const lines = [
       count > 0
-        ? moreLine(place, count)
+        ? refresh
+          ? refreshLine(place)
+          : moreLine(place, count)
         : !forDistrict && district
           ? `data.gov.in lists no mandi in ${district} district for ${crop}, so prices from the rest of ${state} are being fetched. This page updates by itself.`
           : firstLine(place),
@@ -175,7 +212,9 @@ export function fetchView(status: FetchStatus, clock: FetchClock): FetchView {
       districtEmpty && district
         ? `data.gov.in lists no mandi in ${district} district for ${crop}. Checking the rest of ${state}; this page updates by itself.`
         : saved > 0
-          ? moreLine(savedPlace, saved)
+          ? refresh
+            ? refreshLine(savedPlace)
+            : moreLine(savedPlace, saved)
           : firstLine(district ?? state),
     ];
     return {

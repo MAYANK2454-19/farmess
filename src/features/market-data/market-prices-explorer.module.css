@@ -326,7 +326,8 @@
 }
 
 @media (max-width: 900px) {
-  .filters {
+  .filters,
+  .advancedFilters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -337,11 +338,19 @@
     padding: 16px;
   }
 
-  .filterActions {
+  /* Four fields in a row overlap on a phone: one under the other, like the main filters. */
+  .advancedFilters {
+    grid-template-columns: 1fr;
+    padding: 0 16px 16px;
+  }
+
+  .filterActions,
+  .advancedFilterActions {
     flex-direction: column;
   }
 
-  .filterActions button {
+  .filterActions button,
+  .advancedFilterActions button {
     width: 100%;
   }
 

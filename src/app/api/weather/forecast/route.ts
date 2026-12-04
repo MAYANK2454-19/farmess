@@ -1,6 +1,8 @@
 import { withApiLogging } from "@/lib/observability/logger";
 import { NextRequest, NextResponse } from "next/server";
 import { getFarmessSession } from "@/lib/auth/session";
+import { parseOpenMeteoDaily } from "@/lib/weather/daily";
+import { summariseOutlook } from "@/lib/weather/outlook";
 import {
   nextSixHourMaxPrecipitationProbability,
   resolveOpenMeteoEndpoint,
@@ -37,7 +39,7 @@ function finiteNumber(value: unknown): number | null {
 
 function weatherDescription(code: number | null): string {
   if (code === null) return "Conditions unavailable";
-  if (code === 0) return "Clear";
+  if (code === 0) return "Clear sky";
   if (code === 1) return "Mainly clear";
   if (code === 2) return "Partly cloudy";
   if (code === 3) return "Overcast";
@@ -99,7 +101,12 @@ async function handleGET(request: NextRequest) {
     "temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
   );
   url.searchParams.set("hourly", "precipitation_probability");
-  url.searchParams.set("forecast_days", "1");
+  // The coming week, day by day, for planning transport and storage.
+  url.searchParams.set(
+    "daily",
+    "precipitation_sum,temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
+  );
+  url.searchParams.set("forecast_days", "7");
   url.searchParams.set("temperature_unit", "celsius");
   url.searchParams.set("wind_speed_unit", "kmh");
   url.searchParams.set("precipitation_unit", "mm");
@@ -150,6 +157,8 @@ async function handleGET(request: NextRequest) {
           description: weatherDescription(weatherCode),
         },
         nextSixHoursMaximumPrecipitationProbabilityPercent,
+        // Today and the next six days at the chosen spot (null if the provider sent no daily rows).
+        outlook: summariseOutlook(parseOpenMeteoDaily(payload), currentTime.slice(0, 10), ""),
         timezone: typeof payload.timezone === "string" ? payload.timezone : null,
         source: "Open-Meteo",
         attributionUrl: "https://open-meteo.com/",

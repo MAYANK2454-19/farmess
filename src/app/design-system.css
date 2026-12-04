@@ -2755,3 +2755,96 @@ html[data-i18n-rtl] :is(p, h1, h2, h3, h4, li, label, legend, caption, td, th, d
     max-width: 84px;
   }
 }
+
+/* ---------- The week's weather (beside prices, and beside transport and storage) ---------- */
+
+.weather-outlook {
+  margin: 16px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--megh-soft);
+  border-left: 4px solid var(--megh);
+  border-radius: var(--radius-sm);
+  background: #f6fafc;
+  min-width: 0;
+}
+
+.weather-outlook h2,
+.weather-outlook h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.weather-outlook-lead {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.weather-outlook-days {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.weather-day {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--megh-soft);
+  font-size: 0.8rem;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.weather-day.is-wet {
+  border-color: var(--megh);
+  background: #eef6fb;
+}
+
+.weather-day-name {
+  font-weight: 600;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.weather-day-rain {
+  margin-top: 4px;
+  color: var(--megh);
+  font-size: 1rem;
+}
+
+.weather-day-temp {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-outlook-tip {
+  margin: 0 0 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--megh-soft);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.weather-outlook-source {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.weather-outlook-source a {
+  color: var(--megh);
+}
+
+.weather-summary .weather-outlook {
+  margin-top: 14px;
+}

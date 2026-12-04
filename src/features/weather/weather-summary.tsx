@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { WeatherOutlook } from "@/lib/weather/outlook";
+import { WeatherOutlookView } from "@/features/weather/weather-outlook";
 
 type WeatherSnapshot = {
   current: {
@@ -10,6 +12,8 @@ type WeatherSnapshot = {
     description: string;
   };
   nextSixHoursMaximumPrecipitationProbabilityPercent: number | null;
+  /** Today and the next six days at the chosen spot. */
+  outlook?: WeatherOutlook | null;
   timezone: string | null;
   attributionUrl: string;
 };
@@ -62,7 +66,7 @@ export function WeatherSummary({ latitude, longitude }: { latitude: number; long
       <div className="weather-summary-heading">
         <div>
           <h2 id="weather-summary-heading">Weather near this search</h2>
-          <p>Forecast context for planning; not a storage or transport safety guarantee.</p>
+          <p>Now and the coming week, for planning. Not a storage or transport safety guarantee.</p>
         </div>
       </div>
 
@@ -98,6 +102,9 @@ export function WeatherSummary({ latitude, longitude }: { latitude: number; long
               <strong>{valueWithUnit(weather.current.windSpeedKmh, "km/h")}</strong>
             </div>
           </div>
+          {weather.outlook ? (
+            <WeatherOutlookView outlook={weather.outlook} headingId="weather-week-heading" />
+          ) : null}
           <p className="weather-summary-attribution">
             Weather data by{" "}
             <a href={weather.attributionUrl} target="_blank" rel="noreferrer">

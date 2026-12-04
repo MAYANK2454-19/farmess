@@ -22,6 +22,7 @@ import {
   type MarketSearchState,
 } from "@/lib/market-data/market-search-state";
 import type { MarketDataResult } from "@/lib/market-data/types";
+import { MandiPriceIndex } from "./mandi-price-index";
 import { MarketHistoryChart } from "./market-history-chart";
 import styles from "./market-prices-explorer.module.css";
 
@@ -77,10 +78,13 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
   const [error, setError] = useState("");
   const [shareStatus, setShareStatus] = useState("");
   const [fromProfile, setFromProfile] = useState(false);
+  /** Counts the searches run, so the price index is read again with each one. */
+  const [searches, setSearches] = useState(0);
 
   const loadPrices = useCallback(async (nextFilters: Filters) => {
     setLoading(true);
     setError("");
+    setSearches((count) => count + 1);
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(nextFilters)) {
       if (value.trim()) params.set(key, value.trim());
@@ -324,7 +328,7 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
             </h2>
             <p className="panel-caption">
               {visitor
-                ? "Type a crop and choose an area to see what mandis reported today. The trend below uses the prices Farmess has already saved for that crop and area."
+                ? "Type a crop and choose an area. Farmess reads the latest mandi prices for it from data.gov.in and shows how the price has moved."
                 : "Type a crop and choose your area. Farmess fetches today's reports and the past year of prices for it automatically; nobody has to import anything."}
               {fromProfile ? " Your area was filled in from your profile." : ""}
             </p>
@@ -463,6 +467,15 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
         </form>
       </section>
 
+      {/* The latest price at every mandi, whatever was or was not reported today. */}
+      <MandiPriceIndex
+        crop={appliedFilters.commodity}
+        state={appliedFilters.state}
+        district={appliedFilters.district}
+        audience={audience}
+        refresh={searches}
+      />
+
       <section
         className={styles.resultsSection}
         aria-labelledby="results-heading"
@@ -470,7 +483,7 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
       >
         <div className={styles.resultsHeading}>
           <div>
-            <h2 id="results-heading">Market observations</h2>
+            <h2 id="results-heading">{"Today's mandi reports"}</h2>
             <p>
               {loading
                 ? "Checking the selected data source…"
@@ -515,10 +528,11 @@ export function MarketPricesExplorer({ audience }: { audience: "farmer" | "buyer
 
         {!loading && result?.status === "no-data" && (
           <div className={`panel ${styles.statePanel}`} role="status">
-            <strong>No matching observations found</strong>
+            <strong>Nothing reported today for these filters yet</strong>
             <p>
-              The source returned no records for these filters. Try a broader commodity, state or
-              market search.
+              {appliedFilters.commodity.trim() && appliedFilters.state.trim()
+                ? "Mandis send their prices during the day, and not every mandi reports every day. The mandi price index above shows the latest price each mandi has reported."
+                : "The source returned no records for these filters. Try a broader commodity, state or market search."}
             </p>
             <p className={styles.timestamp}>Last checked: {formatTimestamp(result.retrievedAt)}</p>
           </div>

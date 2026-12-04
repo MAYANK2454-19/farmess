@@ -9,16 +9,11 @@ import {
 } from "@/lib/market-data/price-forecast";
 import type { MlForecastResult } from "@/lib/market-data/ml-forecast";
 import type { WeatherForecastResult } from "@/lib/market-data/weather-forecast";
+import type { WeatherOutlook } from "@/lib/weather/outlook";
+import { WeatherOutlookView } from "@/features/weather/weather-outlook";
 import { BACKGROUND_HEADER } from "@/lib/auth/session-policy";
 import { fetchView, type FetchStatus, type FetchView } from "./fetch-progress";
 import styles from "./market-forecast-panel.module.css";
-
-type WeatherOutlook = {
-  district: string;
-  source: string;
-  days: { date: string; rainMm: number | null; tmaxC: number | null; tminC: number | null }[];
-  rainNext7Mm: number | null;
-};
 
 type ForecastResponse = {
   status: string;
@@ -38,7 +33,6 @@ type ForecastResponse = {
   result?: PriceForecastResult;
   ml?: MlForecastResult | { status: "unavailable" };
   weather?: WeatherForecastResult | { status: "unavailable"; reason: string };
-  weatherOutlook?: WeatherOutlook | null;
   error?: string;
 };
 
@@ -287,78 +281,80 @@ function FetchNotice({ fetch }: { fetch: AutomaticFetch | null }) {
   );
 }
 
-function WeatherBlock({
-  outlook,
-  weather,
-}: {
-  outlook: WeatherOutlook | null | undefined;
-  weather: WeatherForecastResult | null;
-}) {
-  if (!outlook || outlook.days.length === 0) return null;
+/** What rain could do to the price, when the weather-aware model passed its test. */
+function WeatherScenarios({ weather }: { weather: WeatherForecastResult | null }) {
   const passed = weather?.status === "forecast" ? weather : null;
-  const scenarios = passed?.scenarios ?? null;
-  const spread = scenarios ? Math.abs(scenarios.heavy - scenarios.dry) : 0;
-  return (
-    <div className={styles.weather} aria-labelledby="weather-outlook-heading">
-      <h3 id="weather-outlook-heading">{`Weather outlook for ${outlook.district} district`}</h3>
-      <p className={styles.weatherLead}>
-        {outlook.rainNext7Mm === null
-          ? "Rain forecast not available."
-          : outlook.rainNext7Mm < 1
-            ? "No rain expected in the next 7 days."
-            : `${outlook.rainNext7Mm} mm of rain expected in the next 7 days.`}{" "}
-        Source: Open-Meteo forecast for the district centre.
+  if (!passed) return null;
+  const scenarios = passed.scenarios;
+  if (!scenarios) {
+    return (
+      <p className={styles.note}>
+        Rain scenarios are not shown because the past year had no rainy spell long enough here to
+        learn from.
       </p>
-      <ul className={styles.weatherDays}>
-        {outlook.days.map((day) => (
-          <li key={day.date}>
-            <span>{shortDate(day.date)}</span>
-            <strong>{day.rainMm === null ? "-" : `${Math.round(day.rainMm * 10) / 10} mm`}</strong>
-            <span>
-              {day.tmaxC === null ? "-" : `${Math.round(day.tmaxC)}°`}
-              {day.tminC === null ? "" : ` / ${Math.round(day.tminC)}°`}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {scenarios ? (
-        <>
-          <p className={styles.weatherLead}>
-            {`What the weather could do to the price by ${shortDate(scenarios.date)}, according to the weather-aware model:`}
-          </p>
-          <div className={styles.scenarios}>
-            <div>
-              <span>If it stays dry</span>
-              <strong>{rupees(scenarios.dry)}/q</strong>
-            </div>
-            <div>
-              <span>
-                With the forecast rain
-                {scenarios.forecastRainMm === null ? "" : ` (${scenarios.forecastRainMm} mm)`}
-              </span>
-              <strong>{rupees(scenarios.asForecast)}/q</strong>
-            </div>
-            <div>
-              <span>With heavy rain ({scenarios.heavyRainMm} mm or more)</span>
-              <strong>{rupees(scenarios.heavy)}/q</strong>
-            </div>
-          </div>
-          <p className={styles.note}>
-            {spread < 1
-              ? "The model found no clear effect of rain on this crop's price at this mandi."
-              : `Rain moves this estimate by about ${rupees(spread)} per quintal.`}{" "}
-            These are what-if estimates learned from past weeks with similar weather, not a
-            guarantee.
-          </p>
-        </>
-      ) : passed ? (
-        <p className={styles.note}>
-          Rain scenarios are not shown because the past year had no rainy spell long enough here to
-          learn from.
-        </p>
-      ) : null}
+    );
+  }
+  const spread = Math.abs(scenarios.heavy - scenarios.dry);
+  return (
+    <div className={styles.weather}>
+      <p className={styles.weatherLead}>
+        {`What the weather could do to the price by ${shortDate(scenarios.date)}, according to the weather-aware model:`}
+      </p>
+      <div className={styles.scenarios}>
+        <div>
+          <span>If it stays dry</span>
+          <strong>{rupees(scenarios.dry)}/q</strong>
+        </div>
+        <div>
+          <span>
+            With the forecast rain
+            {scenarios.forecastRainMm === null ? "" : ` (${scenarios.forecastRainMm} mm)`}
+          </span>
+          <strong>{rupees(scenarios.asForecast)}/q</strong>
+        </div>
+        <div>
+          <span>With heavy rain ({scenarios.heavyRainMm} mm or more)</span>
+          <strong>{rupees(scenarios.heavy)}/q</strong>
+        </div>
+      </div>
+      <p className={styles.note}>
+        {spread < 1
+          ? "The model found no clear effect of rain on this crop's price at this mandi."
+          : `Rain moves this estimate by about ${rupees(spread)} per quintal.`}{" "}
+        These are what-if estimates learned from past weeks with similar weather, not a guarantee.
+      </p>
     </div>
   );
+}
+
+/**
+ * The week's weather for a district, for everyone and in every state of the
+ * panel: it does not depend on a price model being run.
+ */
+function useDistrictOutlook(state: string, district: string): WeatherOutlook | null {
+  const key = state && district ? `${state}|${district}` : "";
+  const [loaded, setLoaded] = useState<{ key: string; outlook: WeatherOutlook | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!key) return;
+    let active = true;
+    const params = new URLSearchParams({ state, district });
+    fetch(`/api/weather/outlook?${params.toString()}`)
+      .then(async (res) =>
+        res.ok ? ((await res.json()) as { outlook?: WeatherOutlook | null }) : null,
+      )
+      .then((body) => {
+        if (active) setLoaded({ key, outlook: body?.outlook ?? null });
+      })
+      .catch(() => {
+        if (active) setLoaded({ key, outlook: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [key, state, district]);
+  return loaded?.key === key ? loaded.outlook : null;
 }
 
 export function MarketForecastPanel({
@@ -373,8 +369,9 @@ export function MarketForecastPanel({
   state?: string;
   district?: string;
   /**
-   * False on the public price page. A visitor sees the trend and forecasts from
-   * prices already saved; fetching more from data.gov.in is done for members only.
+   * False on the public price page. A visitor's lookup starts a fetch from
+   * data.gov.in as well, when the server allows it; when it does not, the page
+   * says that signing in fetches the rest.
    */
   signedIn?: boolean;
 }) {
@@ -424,13 +421,12 @@ export function MarketForecastPanel({
   // Prices are fetched only for an area the person chose (or their profile's),
   // never for wherever the saved prices happen to come from.
   const fetchState = state?.trim() ?? "";
-  // With no state the check is never sent, which is how a visitor's page stays quiet.
-  const automatic = useAutomaticFetch(
-    crop,
-    signedIn ? fetchState : "",
-    district?.trim() ?? "",
-    () => setReload((n) => n + 1),
+  // With no state the check is never sent.
+  const automatic = useAutomaticFetch(crop, fetchState, district?.trim() ?? "", () =>
+    setReload((n) => n + 1),
   );
+  // True once the server has said that this visitor's fetch cannot be started.
+  const membersOnly = !signedIn && automatic?.status.reason === "sign_in";
 
   // District weather is fetched in the background on first use; look again shortly.
   const weatherPending =
@@ -445,6 +441,12 @@ export function MarketForecastPanel({
     }, WEATHER_RETRY_MS);
     return () => clearTimeout(timer);
   }, [key, weatherPending, data]);
+
+  // Weather for the district of the mandi shown; with no mandi yet, for the district chosen.
+  const outlook = useDistrictOutlook(
+    (data?.area?.state ?? state ?? "").trim(),
+    (data?.district ?? district ?? "").trim(),
+  );
 
   const statsPassed = result?.status === "forecast" ? result : null;
   const mlPassed = ml?.status === "forecast" ? ml : null;
@@ -551,7 +553,7 @@ export function MarketForecastPanel({
       ) : data?.status === "no_saved_prices" ? (
         <div className={styles.message}>
           <strong>{`No saved prices for ${data.crop} here yet`}</strong>
-          {!signedIn
+          {membersOnly
             ? "The trend is drawn from prices Farmess has saved, and nobody has looked this crop up here yet. Sign in and Farmess fetches the past year of prices for it automatically."
             : automatic?.view.phase === "fetching" || automatic?.view.phase === "waiting"
               ? "They are being fetched from data.gov.in now. This page updates by itself."
@@ -572,7 +574,7 @@ export function MarketForecastPanel({
           <strong>Not enough history yet</strong>
           {/* One piece of text, so it is translated as a whole sentence. */}
           {`Farmess has ${result.reportCount} report day(s) for this mandi. A trend needs at least ${result.minimumReports}.`}{" "}
-          {!signedIn
+          {membersOnly
             ? "More are fetched when a signed-in member looks this crop up."
             : automatic?.view.busy
               ? "More are being fetched now."
@@ -751,13 +753,13 @@ export function MarketForecastPanel({
             </p>
           ) : null}
 
-          <WeatherBlock outlook={data?.weatherOutlook} weather={weather} />
+          <WeatherScenarios weather={weather} />
 
           <p className={styles.note}>
             {best && bestLast
               ? `Expected around ${rupees(bestLast.price)} per quintal by ${shortDate(bestLast.date)} (likely range ${rupees(bestLast.low)}-${rupees(bestLast.high)}), from the ${best.label.toLowerCase()}, which had the lowest error. This is an estimate, not a guaranteed price.`
               : staleNote
-                ? signedIn
+                ? !membersOnly
                   ? `The latest saved report is from ${shortDate(result.trend.latestDate)}, so no forecast is shown. Newer prices are fetched automatically when data.gov.in publishes them.`
                   : `The latest saved report is from ${shortDate(result.trend.latestDate)}, so no forecast is shown. Newer prices are fetched when a signed-in member looks this crop up.`
                 : resumed
@@ -765,6 +767,10 @@ export function MarketForecastPanel({
                   : "No forecast is shown because no model was clearly and consistently more accurate than assuming today’s price holds. The trend above is still real reported data."}
           </p>
         </>
+      ) : null}
+
+      {outlook ? (
+        <WeatherOutlookView outlook={outlook} headingId="weather-outlook-heading" />
       ) : null}
     </section>
   );

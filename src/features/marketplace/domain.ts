@@ -1,3 +1,5 @@
+import { areasMatch } from "./area-match.ts";
+
 export type QuantityUnit = "kg" | "quintal" | "tonne";
 
 export type ProduceLotForMatching = {
@@ -116,7 +118,7 @@ export function matchProduceLot(
     unknowns.push(
       "Locality compatibility is unknown because the farmer has not shared an approximate area.",
     );
-  } else if (normalise(lot.locationArea) !== normalise(requirement.locationArea)) {
+  } else if (!areasMatch(lot.locationArea, requirement.locationArea)) {
     incompatible = true;
     reasons.push("The published approximate area does not match the requested area.");
   } else {

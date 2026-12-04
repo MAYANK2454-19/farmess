@@ -1,7 +1,12 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { canonicalState, districtForSourceName } from "@/lib/location/india";
+import {
+  canonicalState,
+  districtForSourceName,
+  ogdDistrictNames,
+  ogdStateName,
+} from "@/lib/location/india";
 import { lookupDistrictCentre } from "@/lib/location/lookup";
 import { TtlCache } from "@/lib/market-data/ogd-cache";
 import { logEvent } from "@/lib/observability/logger";
@@ -23,6 +28,8 @@ type Db = SupabaseClient<Database>;
 /** Days of saved weather the forecast model looks back over (price history plus a month). */
 export const WEATHER_HISTORY_DAYS = 440;
 const DAILY_FIELDS = "precipitation_sum,temperature_2m_max,temperature_2m_min";
+/** The outlook shown to people also carries the chance of rain and a word for the sky. */
+const OUTLOOK_FIELDS = `${DAILY_FIELDS},precipitation_probability_max,weather_code`;
 const TIMEZONE = "Asia/Kolkata";
 const TIMEOUT_MS = 20_000;
 const GEOCODE_PAUSE_MS = 1_100;
@@ -123,6 +130,7 @@ export async function loadWeatherOutlook(centre: Centre): Promise<DailyWeather[]
   if (cached) return cached;
   try {
     const url = baseUrl(config.forecast, centre, config.key);
+    url.searchParams.set("daily", OUTLOOK_FIELDS);
     url.searchParams.set("past_days", "14");
     url.searchParams.set("forecast_days", "16");
     const rows = await getDaily(url);
@@ -131,6 +139,120 @@ export async function loadWeatherOutlook(centre: Centre): Promise<DailyWeather[]
   } catch {
     return null;
   }
+}
+
+const centreCache = new TtlCache<Centre | null>(900);
+/** OpenStreetMap is asked one district at a time, at most once a second. */
+let geocodeQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * The centre of a district: from weather already saved for it, otherwise from
+ * OpenStreetMap, and remembered. `state` and `district` are the usual names;
+ * saved weather may be filed under the names data.gov.in uses, so those are
+ * tried as well.
+ */
+export async function findDistrictCentre(
+  db: Db,
+  state: string,
+  district: string,
+): Promise<Centre | null> {
+  const usualState = canonicalState(state) ?? state;
+  const key = `${usualState.toLowerCase()}|${weatherKey(district)}`;
+  const cached = centreCache.get(key);
+  if (cached !== undefined) return cached;
+
+  const states = [...new Set([usualState, ogdStateName(usualState), state])];
+  const districts = [...new Set([district, ...ogdDistrictNames(usualState, district)])];
+  const { data } = await db
+    .from("weather_daily")
+    .select("latitude,longitude")
+    .in("state", states)
+    .in("district", districts)
+    .order("observation_date", { ascending: false })
+    .limit(1);
+  let centre: Centre | null = data?.[0]
+    ? { latitude: data[0].latitude, longitude: data[0].longitude }
+    : null;
+
+  if (!centre) {
+    const mapName = districtForSourceName(usualState, district) ?? district;
+    const lookup = geocodeQueue.then(async () => {
+      try {
+        return await lookupDistrictCentre(usualState, mapName);
+      } catch {
+        return null;
+      }
+    });
+    geocodeQueue = lookup.then(() => sleep(GEOCODE_PAUSE_MS));
+    centre = await lookup;
+  }
+  // A district that could not be placed is asked about again after a while.
+  centreCache.set(key, centre, centre ? 24 * 60 * 60 * 1000 : 10 * 60 * 1000);
+  return centre;
+}
+
+/**
+ * The centres already known for several districts of one state, without
+ * asking the map service: from this server's memory, then from weather saved
+ * in the last days. `missing` lists the districts that would need a lookup
+ * (findDistrictCentre does that, one district a second).
+ */
+export async function knownDistrictCentres(
+  db: Db,
+  state: string,
+  districts: readonly string[],
+): Promise<{ known: Map<string, Centre>; missing: string[] }> {
+  const usualState = canonicalState(state) ?? state;
+  const cacheKey = (district: string) => `${usualState.toLowerCase()}|${weatherKey(district)}`;
+  const known = new Map<string, Centre>();
+  const unsettled: string[] = [];
+  for (const district of new Set(districts.map((name) => name.trim()).filter(Boolean))) {
+    const cached = centreCache.get(cacheKey(district));
+    if (cached) known.set(district, cached);
+    // null: it could not be placed a moment ago, so it is not asked about again yet.
+    else if (cached === undefined) unsettled.push(district);
+  }
+  if (unsettled.length === 0) return { known, missing: [] };
+
+  const namesOf = (district: string) => [
+    ...new Set([district, ...ogdDistrictNames(usualState, district)]),
+  ];
+  const { data } = await db
+    .from("weather_daily")
+    .select("district,latitude,longitude")
+    .in("state", [...new Set([usualState, ogdStateName(usualState), state])])
+    .in("district", [...new Set(unsettled.flatMap(namesOf))])
+    .gte("observation_date", isoDaysBefore(todayInIndia(), 12))
+    .limit(2000);
+  const saved = new Map<string, Centre>();
+  for (const row of data ?? []) {
+    saved.set(weatherKey(row.district), { latitude: row.latitude, longitude: row.longitude });
+  }
+  const missing: string[] = [];
+  for (const district of unsettled) {
+    const name = namesOf(district).find((candidate) => saved.has(weatherKey(candidate)));
+    const centre = name ? saved.get(weatherKey(name)) : undefined;
+    if (centre) {
+      known.set(district, centre);
+      centreCache.set(cacheKey(district), centre, 24 * 60 * 60 * 1000);
+    } else missing.push(district);
+  }
+  return { known, missing };
+}
+
+/**
+ * The last two weeks and the coming 16 days for a district, whether or not
+ * its weather has been saved. Null when weather is switched off, the district
+ * cannot be placed on the map, or the forecast cannot be read.
+ */
+export async function loadDistrictOutlook(
+  db: Db,
+  state: string,
+  district: string,
+): Promise<DailyWeather[] | null> {
+  if (!weatherIsEnabled()) return null;
+  const centre = await findDistrictCentre(db, state, district);
+  return centre ? loadWeatherOutlook(centre) : null;
 }
 
 export type SavedWeather = {

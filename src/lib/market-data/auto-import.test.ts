@@ -12,6 +12,7 @@ import {
   splitCompleteDates,
   type IngestRow,
 } from "./auto-import.ts";
+import { fetchHistoryContinuing, planHistoryFetch, RECHECK_DAYS } from "./history-import.ts";
 
 function row(date: string, modal: string, variety = "Local") {
   return {
@@ -313,12 +314,91 @@ test("a database failure stops saving and is reported", async () => {
   assert.equal(result.saved, 0);
 });
 
-test("a later run tops up newer days, then continues past the rows already saved", async () => {
+test("a refresh plans to read the recent days again, whatever the newest saved date is", () => {
+  const today = "2026-12-04";
+  const from = "2025-12-04";
+  assert.equal(RECHECK_DAYS, 90);
+  assert.deepEqual(planHistoryFetch(from, today, empty), {
+    first: true,
+    recheckFrom: from,
+    readOlder: false,
+  });
+  // Saved to yesterday and back to the start: the last 90 days are read again.
+  assert.deepEqual(
+    planHistoryFetch(from, today, {
+      savedCount: 300,
+      newestDate: "2026-12-03",
+      oldestDate: "2025-12-10",
+    }),
+    { first: false, recheckFrom: "2026-09-05", readOlder: false },
+  );
+  // Saved only to 1 July: everything since then is read.
+  assert.equal(
+    planHistoryFetch(from, today, {
+      savedCount: 80,
+      newestDate: "2026-07-01",
+      oldestDate: "2025-12-10",
+    }).recheckFrom,
+    "2026-07-01",
+  );
+  // The older days were never reached (or it is not known): they are read afterwards.
+  assert.equal(
+    planHistoryFetch(from, today, {
+      savedCount: 80,
+      newestDate: "2026-12-03",
+      oldestDate: "2026-06-01",
+    }).readOlder,
+    true,
+  );
+  assert.equal(
+    planHistoryFetch(from, today, { savedCount: 80, newestDate: "2026-12-03" }).readOlder,
+    true,
+  );
+});
+
+test("a refresh saves reports the source added late, without jumping past the saved rows", async () => {
+  // Saved up to 25 November; the source has since added reports for October.
   const { fetchPage, calls } = source(
     [
-      // top-up: newer than the newest saved day, then reaches it
+      [row("26/11/2026", "2100"), row("25/11/2026", "2000")],
+      [row("14/10/2026", "1700"), row("10/10/2026", "1650")],
+      // 90 days before 27 November is 29 August: these end the read and are not kept.
+      [row("20/08/2026", "1500"), row("19/08/2026", "1400")],
+    ],
+    2,
+  );
+  const saved: IngestRow[] = [];
+  const result = await runAutoImport({
+    apiKey: "k",
+    scope,
+    coverage: { savedCount: 300, newestDate: "2026-11-25", oldestDate: "2025-12-01" },
+    today: "2026-11-27",
+    deadline: Number.MAX_SAFE_INTEGER,
+    ingest: async (rows) => {
+      saved.push(...rows);
+      return rows.length;
+    },
+    deps: { fetchPage, sleep: noSleep },
+  });
+  assert.equal(result.outcome, "complete");
+  assert.deepEqual(
+    calls.map((url) => url.searchParams.get("offset")),
+    ["0", "2", "4"],
+  );
+  assert.deepEqual(saved.map((r) => r.observation_date).sort(), [
+    "2026-10-10",
+    "2026-10-14",
+    "2026-11-25",
+    "2026-11-26",
+  ]);
+});
+
+test("older days that were never reached are read after the recent ones", async () => {
+  const { fetchPage, calls } = source(
+    [
+      // the recent days again
       [row("26/11/2026", "2100"), row("20/11/2026", "2000")],
-      [row("19/11/2026", "1900")],
+      [row("19/11/2026", "1900"), row("01/08/2026", "1600")],
       // continuation from the saved-row offset
       [row("01/06/2026", "1500")],
       [],
@@ -342,4 +422,65 @@ test("a later run tops up newer days, then continues past the rows already saved
   // 40 saved rows + 1 newer row -> the continuation starts at source row 41.
   assert.equal(calls[2].searchParams.get("offset"), "41");
   assert.ok(saved.some((r) => r.observation_date === "2026-06-01"));
+  assert.ok(!saved.some((r) => r.observation_date === "2026-08-01"), "read again on a later run");
+});
+
+test("while older days are missing, the recheck uses only half of a run", async () => {
+  const { fetchPage, calls } = source(
+    [
+      [row("26/11/2026", "2100"), row("25/11/2026", "2000")],
+      [row("01/09/2026", "1500"), row("31/08/2026", "1400")],
+    ],
+    2,
+  );
+  const history = await fetchHistoryContinuing(
+    {
+      apiKey: "k",
+      commodity: "Tomato",
+      state: "Jammu and Kashmir",
+      maxRecords: 4,
+      deadline: Number.MAX_SAFE_INTEGER,
+    },
+    "2026-07-30",
+    { savedCount: 10, newestDate: "2026-11-20", oldestDate: "2026-10-01" },
+    { fetchPage, sleep: noSleep },
+    "2026-11-27",
+  );
+  // Two rows for the recheck, then on from row 10 + 2 newer rows = 12.
+  assert.equal(calls[1].searchParams.get("offset"), "12");
+  assert.equal(history.records.length, 4);
+  assert.equal(history.recheckLimited, true);
+  assert.equal(history.recheckOnly, false);
+  assert.equal(history.stopReason, "max_records");
+});
+
+test("a recheck that hits the limit of one run still counts as done", async () => {
+  assert.equal(
+    outcomeFor({
+      stopReason: "max_records",
+      saved: 20,
+      savedBefore: 300,
+      saveFailed: false,
+      recheckOnly: true,
+    }),
+    "complete",
+  );
+  const { fetchPage } = source([[row("26/11/2026", "2100"), row("25/11/2026", "2000")]], 2);
+  const history = await fetchHistoryContinuing(
+    {
+      apiKey: "k",
+      commodity: "Tomato",
+      state: "Jammu and Kashmir",
+      maxRecords: 2,
+      deadline: Number.MAX_SAFE_INTEGER,
+    },
+    "2026-07-30",
+    { savedCount: 300, newestDate: "2026-11-25", oldestDate: "2026-08-01" },
+    { fetchPage, sleep: noSleep },
+    "2026-11-27",
+  );
+  assert.deepEqual(
+    [history.stopReason, history.recheckOnly, history.recheckLimited],
+    ["max_records", true, true],
+  );
 });

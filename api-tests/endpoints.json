@@ -26,8 +26,8 @@
         "quantity": 12.5,
         "unit": "quintal",
         "location": "Narwal mandi area, Jammu",
-        "availableAt": "2026-12-03",
-        "sellBy": "2026-12-08"
+        "availableAt": "2026-12-04",
+        "sellBy": "2026-12-09"
       }
     },
     {
@@ -56,6 +56,15 @@
         "state": "Jammu and Kashmir",
         "limit": "5"
       }
+    },
+    {
+      "name": "Mandi price index: the latest reported price of a crop at every mandi of a state, nearest first",
+      "tag": "Market data",
+      "method": "GET",
+      "path": "/api/market-index",
+      "auth": "public",
+      "expect_signed_out": [200, 503],
+      "expect_documented": [200]
     },
     {
       "name": "Net-realisation comparison for one of the farmer's lots",
@@ -198,7 +207,7 @@
       }
     },
     {
-      "name": "Weather snapshot and next-6-hour rain probability for a farmer-selected locality (Open-Meteo)",
+      "name": "Weather now, the next-6-hour rain probability and the coming 7 days for a farmer-selected locality (Open-Meteo)",
       "tag": "Logistics",
       "method": "GET",
       "path": "/api/weather/forecast",
@@ -209,6 +218,15 @@
         "lat": "32.7266",
         "lng": "74.857"
       }
+    },
+    {
+      "name": "Weather for the next 7 days in a district, shown beside mandi prices (Open-Meteo)",
+      "tag": "Market data",
+      "method": "GET",
+      "path": "/api/weather/outlook",
+      "auth": "public",
+      "expect_signed_out": [200, 503],
+      "expect_documented": [200, 400, 404]
     },
     {
       "name": "The buyer's requirements",
@@ -278,7 +296,7 @@
         "quantity": 5,
         "unit": "quintal",
         "price_paise_per_quintal": 180000,
-        "valid_until": "2026-12-06"
+        "valid_until": "2026-12-07"
       }
     },
     {
@@ -561,13 +579,13 @@
       }
     },
     {
-      "name": "Make sure Farmess has a crop's prices for an area; starts a background fetch from data.gov.in when something is missing",
+      "name": "Make sure Farmess has a crop's prices for an area; starts a background fetch from data.gov.in when something is missing or the last fetch is some hours old",
       "tag": "Market data",
       "method": "POST",
       "path": "/api/market-history/ensure",
-      "auth": "signed-in",
-      "expect_signed_out": [401],
-      "expect_documented": [200, 400, 401, 403],
+      "auth": "public",
+      "expect_signed_out": [200, 503],
+      "expect_documented": [200, 400, 403],
       "body": {
         "crop": "Tomato",
         "state": "Jammu and Kashmir",

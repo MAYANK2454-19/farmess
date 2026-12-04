@@ -4,6 +4,8 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { PRODUCE_GRADES } from "@/features/marketplace/grades";
+import { COMMODITY_NAMES } from "@/lib/market-data/commodities";
 import styles from "./lot-form.module.css";
 import {
   validateLotDraft,
@@ -195,11 +197,18 @@ export function LotForm() {
             onChange={(event) => update("crop", event.target.value)}
             placeholder="e.g. Tomato"
             maxLength={80}
+            list="lot-commodity-names"
             autoComplete="off"
             aria-required="true"
             aria-invalid={Boolean(errors.crop)}
             aria-describedby={errors.crop ? "lot-crop-error" : undefined}
           />
+          {/* The names mandi reports use, so the lot finds its prices and its buyers. */}
+          <datalist id="lot-commodity-names">
+            {COMMODITY_NAMES.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
           <FieldError id="lot-crop-error" message={errors.crop} />
         </label>
         <label className="form-field">
@@ -228,10 +237,11 @@ export function LotForm() {
             aria-describedby={errors.grade ? "lot-grade-error" : undefined}
           >
             <option value="">Select if known</option>
-            <option value="A">A</option>
-            <option value="B">B</option>
-            <option value="C">C</option>
-            <option value="Not graded">Not graded</option>
+            {PRODUCE_GRADES.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
           </select>
           <FieldError id="lot-grade-error" message={errors.grade} />
           <span className="form-help">

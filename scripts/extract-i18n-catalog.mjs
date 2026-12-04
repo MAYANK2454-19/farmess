@@ -88,6 +88,8 @@ function looksLikeCopy(text) {
   if (/^[?&][\w.-]+=\S*$/.test(text) || /^[A-Za-z]+\/\d+(\.\d+)* \(\+https?:/.test(text)) {
     return false;
   }
+  // Caching instructions sent with an answer ("private, max-age=900") are for browsers, not people.
+  if (/^(private|public|no-store|no-cache)(, ?[a-z-]+(=\d+)?)*$/.test(text)) return false;
   if (/^[a-z]+(-[a-z0-9]+)+( [a-z]+(-[a-z0-9]+)*)*$/.test(text)) return false; // class lists
   if (/^[a-z_]+(,[a-z_]+)+$/.test(text)) return false; // column lists
   // Code, not copy: braces, arrows, markup, or a semicolon that is not followed by a space

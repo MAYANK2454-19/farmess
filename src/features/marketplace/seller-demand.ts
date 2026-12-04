@@ -1,3 +1,4 @@
+import { areasMatch } from "./area-match.ts";
 import type { QuantityUnit } from "./domain.ts";
 
 /**
@@ -50,11 +51,8 @@ function norm(value: string | null | undefined): string {
   return (value ?? "").trim().toLocaleLowerCase("en-IN");
 }
 
-function sameArea(a: string, b: string): boolean {
-  const x = norm(a);
-  const y = norm(b);
-  return x.length > 0 && y.length > 0 && (x === y || x.includes(y) || y.includes(x));
-}
+/** Areas are compared part by part, so "Narwal mandi, Jammu" fits "Jammu, Jammu and Kashmir". */
+const sameArea = areasMatch;
 
 function days(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);

@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { StateDistrictSelect } from "@/features/location/state-district-select";
+import { composeArea } from "@/features/marketplace/area-match";
+import { PRODUCE_GRADES } from "@/features/marketplace/grades";
+import { COMMODITY_NAMES } from "@/lib/market-data/commodities";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Requirement = Pick<
@@ -52,7 +56,10 @@ export function BuyerRequirementsManager() {
   const [crop, setCrop] = useState("");
   const [variety, setVariety] = useState("");
   const [grade, setGrade] = useState("");
-  const [marketArea, setMarketArea] = useState("");
+  // The delivery area is chosen like on the price page: state, district, then an optional town.
+  const [areaState, setAreaState] = useState("");
+  const [areaDistrict, setAreaDistrict] = useState("");
+  const [areaPlace, setAreaPlace] = useState("");
   const [minimum, setMinimum] = useState("");
   const [maximum, setMaximum] = useState("");
   const [unit, setUnit] = useState("quintal");
@@ -88,6 +95,25 @@ export function BuyerRequirementsManager() {
     };
   }, []);
 
+  // Start from the area saved in the buyer's profile, as the price page does.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/profile", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { profile?: { state?: string | null; district?: string | null } } | null) => {
+        if (!active) return;
+        const state = payload?.profile?.state?.trim() ?? "";
+        const district = payload?.profile?.district?.trim() ?? "";
+        if (!state) return;
+        setAreaState((current) => current || state);
+        setAreaDistrict((current) => current || district);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function createRequirement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -97,6 +123,13 @@ export function BuyerRequirementsManager() {
     const minValue = Number(minimum);
     const maxValue = maximum.trim() ? Number(maximum) : null;
     const priceRupees = price.trim() ? Number(price) : null;
+
+    if (!areaState || !areaDistrict) {
+      setError("Choose the state and district where you need delivery.");
+      setSaving(false);
+      return;
+    }
+    const marketArea = composeArea(areaPlace, areaDistrict, areaState).slice(0, 120);
 
     if (
       !Number.isFinite(minValue) ||
@@ -138,7 +171,7 @@ export function BuyerRequirementsManager() {
       setCrop("");
       setVariety("");
       setGrade("");
-      setMarketArea("");
+      setAreaPlace("");
       setMinimum("");
       setMaximum("");
       setPrice("");
@@ -205,7 +238,15 @@ export function BuyerRequirementsManager() {
               required
               maxLength={80}
               placeholder="e.g. Wheat"
+              list="requirement-commodity-names"
+              autoComplete="off"
             />
+            {/* The names mandi reports use, so the requirement meets farmers' lots and prices. */}
+            <datalist id="requirement-commodity-names">
+              {COMMODITY_NAMES.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
           </label>
           <label className="form-field">
             <span className="form-label">Variety (optional)</span>
@@ -218,23 +259,39 @@ export function BuyerRequirementsManager() {
           </label>
           <label className="form-field">
             <span className="form-label">Grade (optional)</span>
-            <input
+            <select
               className="form-control"
               value={grade}
               onChange={(event) => setGrade(event.target.value)}
-              maxLength={40}
-              placeholder="e.g. FAQ"
-            />
+            >
+              <option value="">Any grade</option>
+              {PRODUCE_GRADES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
           </label>
+          <StateDistrictSelect
+            idPrefix="requirement-area"
+            state={areaState}
+            district={areaDistrict}
+            onChange={(next) => {
+              setAreaState(next.state);
+              setAreaDistrict(next.district);
+            }}
+            labelClassName="form-field"
+            labelTextClassName="form-label"
+            selectClassName="form-control"
+          />
           <label className="form-field">
-            <span className="form-label">Market / delivery area</span>
+            <span className="form-label">Town or market (optional)</span>
             <input
               className="form-control"
-              value={marketArea}
-              onChange={(event) => setMarketArea(event.target.value)}
-              required
-              maxLength={120}
-              placeholder="Town, market or district"
+              value={areaPlace}
+              onChange={(event) => setAreaPlace(event.target.value)}
+              maxLength={60}
+              placeholder="e.g. Narwal"
             />
           </label>
           <label className="form-field">

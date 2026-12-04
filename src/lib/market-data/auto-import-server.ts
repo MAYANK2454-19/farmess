@@ -14,7 +14,11 @@ import { logEvent } from "@/lib/observability/logger";
 import { marketIngestToken } from "@/lib/security/server-secret";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
-import { createUserTokenClient, secondsUntilExpiry } from "@/lib/supabase/token-client";
+import {
+  createUserTokenClient,
+  createVisitorClient,
+  secondsUntilExpiry,
+} from "@/lib/supabase/token-client";
 import { ensureDistrictWeather, weatherIsEnabled } from "@/lib/weather/district-weather";
 import {
   assessImportNeed,
@@ -43,18 +47,39 @@ import type { MarketPriceRecord } from "./types";
 /*
  * Server side of the automatic price import (rules and loop: auto-import.ts).
  *
- * Any signed-in farmer, buyer or operator can cause an import simply by looking
- * up a crop for their area, but none of them can write prices directly: rows go
- * through database functions that require a token only this server can derive
- * (FARMESS_SERVER_SECRET) and that validate every row. A per-crop, per-area
- * claim in the database stops two people starting the same import at once and
- * spaces out repeat attempts, which keeps Farmess inside data.gov.in limits.
+ * Anyone can cause an import simply by looking up a crop for an area, but
+ * nobody can write prices directly: rows go through database functions that
+ * require a token only this server can derive (FARMESS_SERVER_SECRET) and that
+ * validate every row. A per-crop, per-area claim in the database stops two
+ * people starting the same import at once and spaces out repeat attempts,
+ * which keeps Farmess inside data.gov.in limits.
+ *
+ * A signed-in member's import runs under their own sign-in. A visitor's runs
+ * with no sign-in at all, which works only once the database lets the public
+ * role call those functions (they stay closed without the server's token
+ * either way); until then a visitor is told that signing in fetches the rest.
+ * Visitors get a shorter run and a limit on how many imports they may start.
  */
 
 type Db = SupabaseClient<Database>;
 
+/** Who is asking for prices: a signed-in member, or a visitor to the public price page. */
+export type ImportActor =
+  | { kind: "member"; accessToken: string }
+  | {
+      kind: "visitor";
+      /** Tells visitors apart (their network address), only to limit how many fetches one starts. */
+      clientKey: string | null;
+    };
+
 /** Fetching stops this long after a run starts, leaving time to save within the 300 s limit. */
 const TIME_BUDGET_MS = 200_000;
+/** A visitor's fetch is kept short: the newest reports first, the rest on a later visit. */
+const VISITOR_TIME_BUDGET_MS = 90_000;
+/** Imports that visitors may start on one server instance in an hour, and one visitor in ten minutes. */
+const VISITOR_STARTS_PER_HOUR = 40;
+const VISITOR_STARTS_PER_CLIENT = 6;
+const VISITOR_CLIENT_WINDOW_MS = 10 * 60_000;
 /** A background run needs the user's sign-in token to stay valid until it ends. */
 const MINIMUM_TOKEN_SECONDS = 330;
 /** District weather is fetched after the prices, inside the same 300 s limit. */
@@ -93,7 +118,12 @@ export type MarketHistoryStatus = {
   newestDate: string | null;
   oldestDate: string | null;
   needed: boolean;
-  reason: ImportNeedReason | "no_location" | "not_configured" | "unavailable";
+  /**
+   * "refresh": nothing is known to be missing, but the area is being read again
+   * for reports the source added late. "sign_in": something is missing and this
+   * visitor cannot start the fetch; a signed-in member can.
+   */
+  reason: ImportNeedReason | "no_location" | "not_configured" | "unavailable" | "sign_in";
   /** True when this request started a background fetch. */
   started: boolean;
   /** True when this request started fetching district weather for the forecast. */
@@ -167,6 +197,37 @@ function districtRunInfo(scopes: readonly ImportScope[]): RunInfo | null {
 function knownBusy(scope: ImportScope): boolean {
   const note = runNotes.get(importSeriesKey(scope));
   return Boolean(note && (note.state === "running" || note.retryAt > Date.now()));
+}
+
+// ---------------- visitors ----------------
+
+/**
+ * Set when the database refused a visitor's claim because the public role may
+ * not call the import functions (the grant has not been applied). Asking again
+ * on every page view would be pointless, so it is tried again after a while.
+ */
+let visitorFetchClosedUntil = 0;
+const visitorStartTimes: number[] = [];
+const visitorClientStarts = new TtlCache<number>(500);
+
+function visitorMayStart(clientKey: string | null, now = Date.now()): boolean {
+  if (now < visitorFetchClosedUntil) return false;
+  while (visitorStartTimes.length > 0 && visitorStartTimes[0] < now - 3_600_000) {
+    visitorStartTimes.shift();
+  }
+  if (visitorStartTimes.length >= VISITOR_STARTS_PER_HOUR) return false;
+  return !clientKey || (visitorClientStarts.get(clientKey) ?? 0) < VISITOR_STARTS_PER_CLIENT;
+}
+
+function noteVisitorStart(clientKey: string | null, now = Date.now()) {
+  visitorStartTimes.push(now);
+  if (clientKey) {
+    visitorClientStarts.set(
+      clientKey,
+      (visitorClientStarts.get(clientKey) ?? 0) + 1,
+      VISITOR_CLIENT_WINDOW_MS,
+    );
+  }
 }
 
 /** The source's names for a district, by state and requested district. */
@@ -495,8 +556,14 @@ async function claim(db: Db, token: string, scope: ImportScope): Promise<boolean
     p_token: token,
     p_series_key: importSeriesKey(scope),
   });
+  // 42501: this caller may not run the function at all (a visitor before the
+  // public role has been let in). PGRST202: the function is hidden from them.
+  if (error && (error.code === "42501" || error.code === "PGRST202")) claimForbiddenAt = Date.now();
   return !error && data === true;
 }
+
+/** When the database last refused a claim for lack of permission. */
+let claimForbiddenAt = 0;
 
 /** Give back a claim that was only held so that nothing else would start. */
 async function releaseHeldClaim(
@@ -533,10 +600,12 @@ function heldRetrySeconds(district: AutoImportResult | null): number {
  */
 export async function prepareMarketHistory(
   supabase: Db,
-  accessToken: string | null,
+  actor: ImportActor | null,
   input: { crop: string; state: string | null; district: string | null },
   trigger: ImportTrigger,
 ): Promise<{ status: MarketHistoryStatus; run: (() => Promise<void>) | null }> {
+  const accessToken = actor?.kind === "member" ? actor.accessToken : null;
+  const visitor = actor?.kind === "visitor" ? actor : null;
   const crop = canonicalCommodity(input.crop).name;
   const canonState = input.state?.trim()
     ? (canonicalState(input.state) ?? input.state.trim())
@@ -597,8 +666,9 @@ export async function prepareMarketHistory(
   };
   const canStart =
     configured &&
-    Boolean(accessToken) &&
-    secondsUntilExpiry(accessToken ?? "") >= MINIMUM_TOKEN_SECONDS;
+    (visitor
+      ? visitorMayStart(visitor.clientKey)
+      : Boolean(accessToken) && secondsUntilExpiry(accessToken ?? "") >= MINIMUM_TOKEN_SECONDS);
 
   let claimed: {
     scope: ImportScope;
@@ -615,32 +685,33 @@ export async function prepareMarketHistory(
     if (!whole) return unavailable();
     const need = assessImportNeed(whole.history, today, historyDaysFor(districtScopes[0]));
     describe("district", whole, need);
-    if (need.needed) {
-      for (const scope of districtScopes) {
-        if (!canStart || !token || knownBusy(scope)) continue;
-        if (!(await claim(supabase, token, scope))) continue;
-        // Each name is read on from its own saved rows, not the district's total.
-        const own = districtScopes.length > 1 ? await loadCoverage(supabase, scope, today) : whole;
-        if (!own) {
-          await releaseHeldClaim(supabase, token, scope, 60);
-          continue;
-        }
-        // A district with nothing saved may turn out to have no mandi for this
-        // crop, and then the state is fetched instead. Its claim is taken now,
-        // so that nobody starts that larger fetch while this one is running.
-        const heldState =
-          whole.allCount === 0 &&
-          !knownBusy(stateScope) &&
-          (await claim(supabase, token, stateScope));
-        claimed = { scope, coverage: own.history, heldState, districtRows: whole.allCount };
-        noteRunning(scope);
-        break;
+    // A claim is tried even when no gap shows in the dates: the database grants
+    // it only once the last fetch is old enough, and the district is then read
+    // again for reports the source added late (see REFRESH_AFTER_SECONDS).
+    for (const scope of districtScopes) {
+      if (!canStart || !token || knownBusy(scope)) continue;
+      if (!(await claim(supabase, token, scope))) continue;
+      // Each name is read on from its own saved rows, not the district's total.
+      const own = districtScopes.length > 1 ? await loadCoverage(supabase, scope, today) : whole;
+      if (!own) {
+        await releaseHeldClaim(supabase, token, scope, 60);
+        continue;
       }
-      // Only a district with nothing saved goes on to the state. Its own fetch
-      // is running, was tried a moment ago, or found no mandi there; in the
-      // first two cases the state's claim is held too, so nothing starts twice.
-      stateIsNext = !claimed && whole.allCount === 0;
+      // A district with nothing saved may turn out to have no mandi for this
+      // crop, and then the state is fetched instead. Its claim is taken now,
+      // so that nobody starts that larger fetch while this one is running.
+      const heldState =
+        whole.allCount === 0 &&
+        !knownBusy(stateScope) &&
+        (await claim(supabase, token, stateScope));
+      claimed = { scope, coverage: own.history, heldState, districtRows: whole.allCount };
+      noteRunning(scope);
+      break;
     }
+    // Only a district with nothing saved goes on to the state. Its own fetch
+    // is running, was tried a moment ago, or found no mandi there; in the
+    // first two cases the state's claim is held too, so nothing starts twice.
+    stateIsNext = need.needed && !claimed && whole.allCount === 0;
   }
 
   if (stateIsNext) {
@@ -649,13 +720,7 @@ export async function prepareMarketHistory(
     const need = assessImportNeed(coverage.history, today, historyDaysFor(stateScope));
     // Report the district when it has any reports; otherwise whatever the state has.
     if (status.scope === null || coverage.allCount > 0) describe("state", coverage, need);
-    if (
-      need.needed &&
-      canStart &&
-      token &&
-      !knownBusy(stateScope) &&
-      (await claim(supabase, token, stateScope))
-    ) {
+    if (canStart && token && !knownBusy(stateScope) && (await claim(supabase, token, stateScope))) {
       claimed = {
         scope: stateScope,
         coverage: coverage.history,
@@ -666,13 +731,35 @@ export async function prepareMarketHistory(
     }
   }
   reportRuns();
+  if (visitor && claimForbiddenAt > 0 && Date.now() - claimForbiddenAt < 5_000) {
+    // The database does not let visitors start fetches (yet): stop asking for a while.
+    visitorFetchClosedUntil = Date.now() + 10 * 60_000;
+  }
+  const running =
+    Boolean(claimed) ||
+    status.runs.district?.state === "running" ||
+    status.runs.state?.state === "running";
+  if (!status.needed && running && configured) {
+    // Nothing is known to be missing; the area is being read again for late reports.
+    status.needed = true;
+    status.reason = "refresh";
+  } else if (
+    visitor &&
+    status.needed &&
+    configured &&
+    !running &&
+    !visitorMayStart(visitor.clientKey)
+  ) {
+    status.reason = "sign_in";
+  }
+  if (visitor && claimed) noteVisitorStart(visitor.clientKey);
 
   const weatherInput = {
     crop,
     state: sourceState,
     preferredDistrict: districtNames[0] ?? district,
   };
-  if (!claimed || !apiKey || !token || !accessToken) {
+  if (!claimed || !apiKey || !token) {
     // Prices are complete or already being fetched. The weather-aware forecast
     // still needs district weather, so make sure that is there too.
     const weatherKeyName = `${crop}|${sourceState}`.toLowerCase();
@@ -705,13 +792,13 @@ export async function prepareMarketHistory(
     };
   }
   status.started = true;
-  status.weatherStarted = weatherIsEnabled();
+  status.weatherStarted = Boolean(accessToken) && weatherIsEnabled();
 
   const first = claimed;
   const run = async () => {
     const startedAt = Date.now();
-    const deadline = startedAt + TIME_BUDGET_MS;
-    const db = createUserTokenClient(accessToken);
+    const deadline = startedAt + (accessToken ? TIME_BUDGET_MS : VISITOR_TIME_BUDGET_MS);
+    const db = accessToken ? createUserTokenClient(accessToken) : createVisitorClient();
     let holdingState = first.heldState;
     try {
       const result = await runClaimed(
@@ -763,7 +850,10 @@ export async function prepareMarketHistory(
         holdingState = false;
         await releaseHeldClaim(db, token, stateScope, heldRetrySeconds(result));
       }
-      await ensureDistrictWeather(db, token, weatherInput, startedAt + WEATHER_BUDGET_MS);
+      // District weather is saved under a member's sign-in only.
+      if (accessToken) {
+        await ensureDistrictWeather(db, token, weatherInput, startedAt + WEATHER_BUDGET_MS);
+      }
     } catch (error) {
       logEvent("error", "market_auto_import_crashed", {
         message: error instanceof Error ? error.message : "unknown error",
@@ -795,7 +885,7 @@ export async function scheduleMarketHistory(
       try {
         const prepared = await prepareMarketHistory(
           createUserTokenClient(accessToken),
-          accessToken,
+          { kind: "member", accessToken },
           input,
           trigger,
         );

@@ -21,6 +21,19 @@ export function createUserTokenClient(accessToken: string) {
 
 export type UserTokenClient = ReturnType<typeof createUserTokenClient>;
 
+/**
+ * A Supabase client with no sign-in at all, for a background job started by a
+ * visitor to the public price page. It can do only what the database allows
+ * the public role: read published prices, and call the import functions,
+ * which accept nothing without the server's own token.
+ */
+export function createVisitorClient() {
+  const { url, publishableKey } = getSupabasePublicConfig();
+  return createSupabaseClient<Database>(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
 /** Seconds until a JWT expires (0 when it cannot be read). The token is not verified here. */
 export function secondsUntilExpiry(accessToken: string, nowMs = Date.now()): number {
   try {
